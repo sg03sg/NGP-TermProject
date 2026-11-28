@@ -441,6 +441,15 @@ void CommandDispatcher::StartAbortVote(PartyId partyId, PlayerId leaverId)
 
     if (!battle->StartAbortVote(leaverId, party->Members())) return;
 
+    SendAbortVoteStart(partyId);
+}
+
+void CommandDispatcher::SendAbortVoteStart(PartyId partyId)
+{
+    const Party* party = server_.GetPartyManager().GetParty(partyId);
+    BattleInstance* battle = server_.FindBattle(partyId);
+    if (!party || party->IsEmpty() || !battle || !battle->IsVoteActive()) return;
+
     const AbortVoteStart message = battle->BuildAbortVoteStart();
     const PacketCodec::Packet packet = PacketCodec::Encode(message, 0);   // 공통 이벤트이므로 requestId는 0
     if (packet.empty()) {
@@ -452,10 +461,38 @@ void CommandDispatcher::StartAbortVote(PartyId partyId, PlayerId leaverId)
     SendToPlayers(party->Members(), packet);
 
     std::cout << "[ABORT_VOTE_START] partyId=" << partyId
-        << " leaverId=" << leaverId
+        << " leaverId=" << message.leaverId
         << " voters=" << static_cast<unsigned>(message.totalVoters)
         << " requested=" << static_cast<unsigned>(message.requestedVotes)
         << " seconds=" << message.voteSeconds << std::endl;
+}
+
+void CommandDispatcher::HandleLeaveDuringBattle(PartyId partyId, PlayerId leaverId)
+{
+    Party* party = server_.GetPartyManager().GetParty(partyId);
+
+    // 마지막 사람이 나가 파티가 사라졌다면 남은 전투는 BattleManager가 정리
+    if (!party || party->IsEmpty()) return;
+
+    BattleInstance* battle = server_.FindBattle(partyId);
+    if (!battle) {
+        // 파티는 진행 중인데 전투가 없는 불일치 상태. 스테이지가 잠긴 채 멈추지 않도록 대기 상태로 되돌림.
+        std::cout << "[ABORT_VOTE] partyId=" << partyId << " 진행 중인데 전투가 없어 대기 상태로 복귀" << std::endl;
+        party->SetStatus(PartyStatus::Waiting);
+        partyHandler_.BroadcastPartyState(partyId);
+        server_.GetLobbyBroadcaster().Invalidate();
+        return;
+    }
+
+    // 투표 도중 다른 사람이 또 나간 경우: 투표를 처음부터 다시 하지 않고, 나간 사람만 명단과 표에서 뺌.
+    // 이미 낸 표와 남은 시간은 유지, 바뀐 인원과 필요 찬성 수를 남은 파티원에게 다시 알림
+    if (battle->IsVoteActive() && battle->OnVoterLeft(leaverId)) {
+        SendAbortVoteStart(partyId);
+        ResolveAbortVote(partyId);   // 남은 사람이 모두 응답한 상태가 됐다면 바로 확정
+        return;
+    }
+
+    StartAbortVote(partyId, leaverId);
 }
 
 void CommandDispatcher::ResolveAbortVote(PartyId partyId)
@@ -650,7 +687,7 @@ void CommandDispatcher::HandleDisconnected(int sessionId)
     const bool wasRunning = partyBefore && partyBefore->Status() == PartyStatus::Running;
 
     partyHandler_.HandlePlayerLeft(pid);        // 파티에서 제거, 남은 파티원에게 PARTY_STATE
-    if (wasRunning) StartAbortVote(partyId, pid);   // 이탈자의 유닛은 맵에 남고, 남은 파티원이 중단 여부를 투표
+    if (wasRunning) HandleLeaveDuringBattle(partyId, pid);   // 이탈자의 유닛은 맵에 남고, 남은 파티원이 중단 여부를 투표
     sessionToPlayer_.erase(it);
     playerToSession_.erase(pid);
     players_.erase(pid);
