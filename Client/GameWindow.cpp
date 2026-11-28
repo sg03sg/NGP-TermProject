@@ -435,9 +435,32 @@ void GameWindow_ApplyBattleProgress(const BattleProgress& progress)
 
 void GameWindow_ApplyBattleResult(const BattleResult& result)
 {
-	victory = (result.reason == 1); // reason == 1 -> 별 3개 달성, reason == 2 -> 시간 만료 
+	const int stageIdx = static_cast<int>(gameState) - static_cast<int>(STATE_STAGE1);
+	const int earnedStars = result.stars;
+
+	if (stageIdx >= 0 && stageIdx < 3 && earnedStars <= 3) {
+		if (earnedStars > earn_star[stageIdx]) {
+			starCount += earnedStars - earn_star[stageIdx];
+			earn_star[stageIdx] = earnedStars;
+		}
+	}
+
+	victory = (result.reason == 1);
 	gameEnd = TRUE;
 	gameState = STATE_END;
+	GameWindow_Invalidate();
+}
+
+void GameWindow_ReturnToLobby()
+{
+	gameBattle.ClearUnits();
+	ApplyArrowPositions({});
+	cannonShotCount = 0;
+	infernoEffectCount = 0;
+
+	victory = FALSE;
+	gameEnd = FALSE;
+	gameState = STATE_MENU;
 
 	GameWindow_Invalidate();
 }

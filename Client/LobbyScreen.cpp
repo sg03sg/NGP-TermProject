@@ -205,3 +205,10 @@ void LobbyScreen::Paint(HWND hWnd, HDC hdc)
     DeleteObject(backBuffer);
     DeleteDC(memDC);
 }
+
+void LobbyScreen::OnReturnLobby()
+{
+    state_.Clear();
+    partyUI_.Reset();
+    mapUI_.Reset();
+}

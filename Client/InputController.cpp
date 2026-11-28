@@ -73,6 +73,9 @@ void InputController::OnLButtonDown(int x, int y)
     case ScreenState::Battle:
         OnBattleClick(point);
         break;
+    case ScreenState::Result:
+        lobby_.OnLeaveClicked();
+        break;
     default:
         break;
     }

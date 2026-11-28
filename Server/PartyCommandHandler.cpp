@@ -53,6 +53,8 @@ void PartyCommandHandler::HandleLeaveParty(const Command& cmd, PlayerId pid)
         return;
     }
 
+    const bool returningFromBattle = party && party->Status() == PartyStatus::Finished;
+
     // 명단 제거, 방장 이전, 빈 파티 삭제, 맵 점유 해제는 PartyManager가 한다.
     const PartyResult r = ctx_.parties.LeaveParty(pid);
     if (!r.success) {
@@ -60,9 +62,18 @@ void PartyCommandHandler::HandleLeaveParty(const Command& cmd, PlayerId pid)
         return;
     }
 
-    LeaveApproved ack;
-    ack.partyId = r.partyId;
-    if (ctx_.sendToPlayer) ctx_.sendToPlayer(pid, PacketCodec::Encode(ack, header.requestId));
+    if (ctx_.sendToPlayer) {
+        if (returningFromBattle) {
+            ReturnLobby reply{};
+            reply.partyId = r.partyId;
+            ctx_.sendToPlayer(pid, PacketCodec::Encode(reply, header.requestId));
+        }
+        else {
+            LeaveApproved ack{};
+            ack.partyId = r.partyId;
+            ctx_.sendToPlayer(pid, PacketCodec::Encode(ack, header.requestId));
+        }
+    }
 
     // 남은 파티원에게 갱신된 명단(새 방장 포함)을 보낸다. 마지막 사람이 나가 파티가 사라졌다면 보낼 대상이 없다.
     if (!r.disbanded) BroadcastPartyState(r.partyId);
