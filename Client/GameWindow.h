@@ -30,6 +30,9 @@ void GameWindow_EnterBattle(const BattleInit& message, uint32_t myPlayerId);
 // 창을 다시 그리도록 요청
 void GameWindow_Invalidate();
 
+// 중단 투표가 가결되면 전투 화면을 비우고 메뉴 화면으로 복귀
+void GameWindow_LeaveBattle();
+
 // 서버가 알린 병력 생성(UNIT_CREATED)을 전투 화면의 병력에 반영
 void GameWindow_ApplyUnitCreated(const UnitCreated& message);
 

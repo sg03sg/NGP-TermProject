@@ -159,6 +159,18 @@ void InputController::OnBattleClick(const POINT& point)
 {
     if (gameState < STATE_STAGE1 || gameState > STATE_STAGE3) return;
 
+    // 중단 투표창 위의 클릭은 투표 버튼만 처리하고 전장 클릭으로 보지 않음
+    if (lobby_.State().Vote().active) {
+        const RECT votePanel = PartyUI::VotePanelRect();
+        if (PtInRect(&votePanel, point)) {
+            const RECT resume = PartyUI::VoteResumeRect();
+            const RECT stop = PartyUI::VoteStopRect();
+            if (PtInRect(&resume, point)) lobby_.OnVoteClicked(false);
+            else if (PtInRect(&stop, point)) lobby_.OnVoteClicked(true);
+            return;
+        }
+    }
+
     // 채팅 아이콘은 채팅창을 열고 닫으며, 열린 채팅창 안의 클릭은 전장 클릭으로 보지 않고 무시
     const RECT chatIcon = chat_.ToggleButtonRect();
     if (PtInRect(&chatIcon, point)) {

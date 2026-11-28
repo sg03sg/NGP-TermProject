@@ -295,6 +295,17 @@ void GameWindow_Invalidate()
 	if (mainWindow) InvalidateRect(mainWindow, NULL, FALSE);
 }
 
+void GameWindow_LeaveBattle()
+{
+	// 병력과 효과를 비우고 메뉴 화면으로 복귀, 파티 대기창은 그 위에 표시
+	gameBattle.ClearUnits();
+	cannonShotCount = 0;
+	arrowEffectCount = 0;
+	infernoEffectCount = 0;
+	gameState = STATE_MENU;
+	GameWindow_Invalidate();
+}
+
 void GameWindow_ApplyUnitCreated(const UnitCreated& message)
 {
 	// 패킷의 ID, 좌표, HP는 uint32_t이고 Unit은 int로 저장한다.

@@ -21,6 +21,8 @@ public:
     bool OnLeaveClicked();                                // 퇴장 요청 전송
     void OnBattleInit(const BattleInit& message);         // BATTLE_INIT 수신: 전투 상태로 전환
     void OnAbortVoteStart(const AbortVoteStart& message);     // ABORT_VOTE_START 수신: 투표창 열기
+    void OnAbortVoteResult(const AbortVoteResult& message);   // ABORT_VOTE_RESULT 수신: 투표창을 닫고 가결이면 파티 대기창으로 복귀
+    bool OnVoteClicked(bool stop);                        // 중단 또는 재개 선택 전송
     void PaintVote(HDC hdc);                              // 전투 화면에 진행 중인 투표창을 얹어 그림
     void Paint(HWND hWnd, HDC hdc);                       // 현재 화면을 백버퍼에 그려 hdc로 복사
     void PaintOverlay(HDC hdc);                           // 기존 게임 화면 위에 파티 대기창과 안내 문구만 얹어 그림

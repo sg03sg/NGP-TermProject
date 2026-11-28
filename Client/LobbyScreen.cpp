@@ -109,6 +109,8 @@ bool LobbyScreen::HandlePacketImpl(const PacketCodec::Packet& packet)
             const bool repeated = !log.empty() && log.back().senderId == 0 && log.back().text == notice.text;
             if (!repeated) state_.AppendChat(notice);
         }
+        else if (rejected.rejectedType == static_cast<uint16_t>(MessageType::ABORT_VOTE_CAST))
+            state_.ApplyVoteState(VoteState{});   // 서버에 진행 중인 전투가 없으므로 투표창 닫기
         else if (rejected.rejectedType == static_cast<uint16_t>(MessageType::JOIN_MAP))
             mapUI_.OnRejected(header.requestId, rejected.errorCode);
         else if (rejected.rejectedType == static_cast<uint16_t>(MessageType::LEAVE_PARTY) ||
@@ -181,6 +183,37 @@ void LobbyScreen::OnAbortVoteStart(const AbortVoteStart& message)
 
     state_.ApplyVoteState(vote);
     Invalidate();
+}
+
+void LobbyScreen::OnAbortVoteResult(const AbortVoteResult& message)
+{
+    const bool aborted = message.aborted != 0;
+    if (aborted) {
+        state_.ReturnToParty();
+        partyUI_.Reset();
+    }
+    else {
+        state_.ApplyVoteState(VoteState{});
+    }
+
+    // 투표창이 닫힌 뒤에도 결과를 확인할 수 있도록 채팅창에 알림 줄 추가
+    const std::wstring result = aborted ? L"중단 투표가 가결되어 파티 대기실로 돌아왔습니다." : L"중단 투표가 부결되어 전투를 계속합니다.";
+    ChatEntry notice;
+    notice.text = WideToUtf8(result + L" 중단 " + std::to_wstring(message.stopVotes) + L"/" + std::to_wstring(message.totalVoters));
+    state_.AppendChat(notice);
+    Invalidate();
+}
+
+bool LobbyScreen::OnVoteClicked(bool stop)
+{
+    if (!partyUI_.OnVoteClicked(stop)) return false;
+
+    VoteState vote = state_.Vote();
+    vote.voted = true;
+    vote.choseStop = stop;
+    state_.ApplyVoteState(vote);
+    Invalidate();
+    return true;
 }
 
 void LobbyScreen::PaintVote(HDC hdc)

@@ -32,6 +32,8 @@ constexpr size_t kMaxChatLog = 100;   // 클라이언트가 보관하는 채팅 
 // 중단 투표창에 보여줄 상태
 struct VoteState {
     bool        active = false;       // 투표창 표시 여부
+    bool        voted = false;        // 내 응답 전송 여부
+    bool        choseStop = false;    // 내가 고른 응답이 중단인지 여부
     uint32_t    partyId = 0;
     std::string leaverName;           // 나간 사람 이름, UTF-8
     uint8_t     requestedVotes = 0;   // 중단에 필요한 찬성 수
@@ -67,6 +69,7 @@ public:
     void AppendChat(const ChatEntry& entry);                      // 채팅 한 줄 추가, 넘치면 오래된 것부터 삭제
     void EnterResult() { screen_ = ScreenState::Result; vote_ = VoteState{}; }
     void ApplyVoteState(const VoteState& vote) { vote_ = vote; }  // 투표 진행 상황 반영
+    void ReturnToParty();                                         // 중단 가결 후 파티 대기창으로 복귀
     std::string KnownName(PlayerId id) const;                     // 명단에서 본 이름, 없으면 빈 문자열
     const VoteState& Vote() const { return vote_; }
     const BattleInit& Battle() const { return battle_; }

@@ -258,6 +258,30 @@ static void HandlePacket(const PacketCodec::Packet& packet, LocalPlayer& player)
 		break;
 	}
 
+	case MessageType::ABORT_VOTE_RESULT: {
+		AbortVoteResult message{};
+		if (!PacketCodec::Decode(packet, message)) {
+			printf("[오류] ABORT_VOTE_RESULT 해석 실패\n");
+			return;
+		}
+
+		if (!lobby || lobby->State().Screen() != ScreenState::Battle ||
+			message.partyId != lobby->State().Battle().partyId) {
+			return;
+		}
+
+		printf("[수신] ABORT_VOTE_RESULT partyId=%u aborted=%u stopVotes=%u voters=%u\n",
+			message.partyId,
+			static_cast<unsigned>(message.aborted),
+			static_cast<unsigned>(message.stopVotes),
+			static_cast<unsigned>(message.totalVoters));
+
+		// 가결이면 전투를 끝내고 파티 대기창으로 복귀, 부결이면 전투 계속
+		lobby->OnAbortVoteResult(message);
+		if (message.aborted != 0) GameWindow_LeaveBattle();
+		break;
+	}
+
 	default:
 		printf("[수신] 처리하지 않는 메시지 종류 %u (%zu바이트)\n", type, packet.size());
 		break;

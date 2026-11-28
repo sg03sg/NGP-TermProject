@@ -41,6 +41,14 @@ void ClientState::Clear()
     screen_ = ScreenState::Lobby;
 }
 
+void ClientState::ReturnToParty()
+{
+    // 파티와 채팅 내역은 유지하고 전투 정보만 비움
+    battle_ = BattleInit{};
+    vote_ = VoteState{};
+    screen_ = ScreenState::PartyWaiting;
+}
+
 std::string ClientState::KnownName(PlayerId id) const
 {
     const auto found = knownNames_.find(id);

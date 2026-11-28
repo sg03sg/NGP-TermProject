@@ -1,6 +1,7 @@
 ﻿#include "PartyUI.h"
 #include "LobbyUiCommon.h"
 #include "../resource.h"
+#include <cstdio>
 
 namespace {
     // 파티 창 이미지 크기와 화면 중앙 배치
@@ -43,6 +44,14 @@ namespace {
     constexpr int kVoteBarHeight = 10;
     constexpr int kVoteSecondsLeft = 207;   // 막대 오른쪽의 남은 초
     constexpr int kVoteSecondsWidth = 32;
+    constexpr int kVoteButtonTop = 148;
+    constexpr int kVoteButtonHeight = 43;
+    constexpr int kVoteResumeLeft = 24;
+    constexpr int kVoteResumeWidth = 101;
+    constexpr int kVoteStopLeft = 144;
+    constexpr int kVoteStopWidth = 99;
+    constexpr int kVoteHideLeft = 21;
+    constexpr int kVoteHideTop = 145;
 
     RECT ScreenRect(int left, int top, int width, int height)
     {
@@ -88,6 +97,7 @@ PartyUI::~PartyUI()
     if (panelBitmap_) DeleteObject(panelBitmap_);
     if (startOffBitmap_) DeleteObject(startOffBitmap_);
     if (voteBitmap_) DeleteObject(voteBitmap_);
+    if (voteHideBitmap_) DeleteObject(voteHideBitmap_);
 }
 
 void PartyUI::LoadBitmaps()
@@ -95,11 +105,15 @@ void PartyUI::LoadBitmaps()
     if (panelBitmap_ == nullptr)    panelBitmap_ = LoadResourceBitmap(IDB_PARTY_WINDOW);
     if (startOffBitmap_ == nullptr) startOffBitmap_ = LoadResourceBitmap(IDB_PARTY_START_OFF);
     if (voteBitmap_ == nullptr)     voteBitmap_ = LoadResourceBitmap(IDB_VOTE_WINDOW);
+    if (voteHideBitmap_ == nullptr) voteHideBitmap_ = LoadResourceBitmap(IDB_VOTE_HIDE);
 }
 
 RECT PartyUI::PanelRect() { return RECT{ kPanelLeft, kPanelTop, kPanelLeft + kPanelWidth, kPanelTop + kPanelHeight }; }
 RECT PartyUI::StartButtonRect() { return ScreenRect(kStartLeft, kButtonTop, kStartWidth, kButtonHeight); }
 RECT PartyUI::LeaveButtonRect() { return ScreenRect(kLeaveLeft, kButtonTop, kLeaveWidth, kButtonHeight); }
+RECT PartyUI::VotePanelRect() { return VoteRect(0, 0, kVoteWidth, kVoteHeight); }
+RECT PartyUI::VoteResumeRect() { return VoteRect(kVoteResumeLeft, kVoteButtonTop, kVoteResumeWidth, kVoteButtonHeight); }
+RECT PartyUI::VoteStopRect() { return VoteRect(kVoteStopLeft, kVoteButtonTop, kVoteStopWidth, kVoteButtonHeight); }
 
 void PartyUI::DrawVote(HDC hdc, const VoteState& vote)
 {
@@ -107,11 +121,11 @@ void PartyUI::DrawVote(HDC hdc, const VoteState& vote)
     DrawTransparentBitmap(hdc, voteBitmap_, kVoteLeft, kVoteTop);
 
     const std::wstring leaver = Utf8ToWide(vote.leaverName) + L" 님이 전투에서 나갔습니다";
-    const std::wstring question = L"전투를 중단할까요?";
+    const std::wstring question = !vote.voted ? L"전투를 중단할까요?" : vote.choseStop ? L"중단에 투표했습니다" : L"재개에 투표했습니다";
     const std::wstring rule = std::to_wstring(vote.totalVoters) + L"명 중 " + std::to_wstring(vote.requestedVotes) + L"명 이상 찬성하면 중단";
 
     const std::wstring lines[3] = { leaver, question, rule };
-    const COLORREF colors[3] = { RGB(255, 255, 255), RGB(255, 255, 255), RGB(169, 187, 223) };
+    const COLORREF colors[3] = { RGB(255, 255, 255), vote.voted ? RGB(255, 220, 120) : RGB(255, 255, 255), RGB(169, 187, 223) };
     const int sizes[3] = { 14, 13, 12 };
     for (int i = 0; i < 3; ++i) {
         const RECT line = VoteRect(kVoteTextLeft, kVoteLineCenterY[i] - kVoteTextHeight / 2, kVoteTextWidth, kVoteTextHeight);
@@ -119,6 +133,25 @@ void PartyUI::DrawVote(HDC hdc, const VoteState& vote)
     }
 
     DrawVoteTimeBar(hdc, vote);
+
+    // 응답을 보낸 뒤에는 배경 이미지를 덮어 두 버튼을 없앰
+    if (vote.voted) DrawTransparentBitmap(hdc, voteHideBitmap_, kVoteLeft + kVoteHideLeft, kVoteTop + kVoteHideTop);
+}
+
+bool PartyUI::OnVoteClicked(bool stop)
+{
+    const VoteState& vote = state_.Vote();
+    if (state_.Screen() != ScreenState::Battle || !vote.active || vote.voted) return false;
+
+    AbortVoteCast request;
+    request.partyId = vote.partyId;
+    request.stop = stop ? 1 : 0;
+
+    const PacketCodec::Packet packet = PacketCodec::Encode(request, nextRequestId_());
+    if (packet.empty() || !send_(packet)) return false;
+
+    printf("[송신] ABORT_VOTE_CAST 선택=%s\n", stop ? "중단" : "재개");
+    return true;
 }
 
 void PartyUI::Draw(HDC hdc, const PartyState& partyState)
