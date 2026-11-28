@@ -138,10 +138,16 @@ public:
     void Update(uint32_t dtMs);                                                    // 이동·공격·피해 계산
     void RemoveDeadEntities();                                                     // 순서를 지키며 제거
     void CheckResult();                                                            // 종료 조건 판정
-    void StartAbortVote(PlayerId leaverId);                                        // 20초 투표 시작
-    void CastVote(PlayerId pid, bool stop);                                        // 한 표 기록
-    VoteOutcome TallyVote();     // 과반 집계와 확정
-    BattleState BuildBattleState() const;      
+    bool StartAbortVote(PlayerId leaverId, const std::vector<PlayerId>& voters);   // 20초 투표 시작 (voters: 남은 파티원)
+    void UpdateVote(uint32_t dtMs);                                                // 투표 남은 시간 감소
+    bool IsVoteActive() const { return vote_.active; }
+    bool IsVoteExpired() const;                                                    // 진행 중이고 시간이 다 됨
+    void CancelVote();                                                             // 투표 상태 초기화
+    AbortVoteStart BuildAbortVoteStart() const;                                    // ABORT_VOTE_START 내용
+    bool CastVote(PlayerId pid, bool stop);                                        // 한 표 기록 (기록하면 true, 투표 대상이 아니거나 이미 투표했으면 false)
+    VoteOutcome TallyVote() const;                                                 // 전원 응답 또는 시간 만료 시 과반 집계, 그 전에는 Pending
+    AbortVoteResult BuildAbortVoteResult(VoteOutcome outcome) const;               // ABORT_VOTE_RESULT 내용
+    BattleState BuildBattleState() const;
     BattleProgress BuildBattleProgress() const;
     bool IsFinished() const { return result_.finished; }
     BattleResult BuildBattleResult() const;

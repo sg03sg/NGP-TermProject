@@ -128,7 +128,7 @@ Result BattleInstance::TrySpawnUnit(
     auto position = units.begin();
 
     while (position != units.end() &&
-           position->unit.GetType() <= t) {
+        position->unit.GetType() <= t) {
         ++position;
     }
 
@@ -280,7 +280,7 @@ void BattleInstance::Update(uint32_t dtMs)
     // 기존 이동 로직은 200ms마다 speed만큼 이동했다.
     constexpr double oldUpdateSeconds = 0.2;
 
-    for (BattleUnit& entry : units) 
+    for (BattleUnit& entry : units)
     {
         Unit& unit = entry.unit;
 
@@ -327,7 +327,7 @@ void BattleInstance::Update(uint32_t dtMs)
             };
 
         // 방어타워 후보
-        for (size_t i = 0; i < towers_.size(); ++i) 
+        for (size_t i = 0; i < towers_.size(); ++i)
         {
             const Tower& tower = towers_[i];
 
@@ -337,12 +337,12 @@ void BattleInstance::Update(uint32_t dtMs)
         }
 
         // 마을회관 후보
-        if (!townHall_.destroyed && townHall_.hp > 0) 
+        if (!townHall_.destroyed && townHall_.hp > 0)
         {
             considerTarget(townHall_.pos, -1);
         }
 
-        if (!foundTarget) 
+        if (!foundTarget)
         {
             unit.hasTarget = FALSE;
             continue;
@@ -493,13 +493,13 @@ BattleProgress BattleInstance::BuildBattleProgress() const
     progress.partyId = partyId_;
 
     progress.remainingSeconds = static_cast<uint16_t>((remainingMs_ + 999u) / 1000u);
-    
+
     const size_t totalTowers = towers_.size();
     size_t destroyedTowers = 0;
 
-    for (const Tower& tower : towers_) 
+    for (const Tower& tower : towers_)
     {
-        if (tower.destroyed) 
+        if (tower.destroyed)
         {
             ++destroyedTowers;
         }
@@ -509,7 +509,7 @@ BattleProgress BattleInstance::BuildBattleProgress() const
     const size_t totalBuildings = totalTowers + 1;
     size_t destroyedBuildings = destroyedTowers;
 
-    if (townHall_.destroyed) 
+    if (townHall_.destroyed)
     {
         ++destroyedBuildings;
     }
@@ -529,7 +529,7 @@ BattleProgress BattleInstance::BuildBattleProgress() const
     return progress;
 }
 
-void BattleInstance::CheckResult() 
+void BattleInstance::CheckResult()
 {
     if (result_.finished) {
         return;
@@ -607,4 +607,91 @@ void BattleInstance::UpdateArrows(double dtSeconds)
         arrow->y += dy / distance * step;
         ++arrow;
     }
+}
+
+// 중단 투표 ==============================================================================
+
+namespace {
+    constexpr uint32_t kAbortVoteMs = 20000;   // 투표 제한 시간 20초
+}
+
+bool BattleInstance::StartAbortVote(PlayerId leaverId, const std::vector<PlayerId>& voters)
+{
+    // 투표할 사람이 없거나 이미 끝난 전투면 시작하지 않음.
+    if (voters.empty() || result_.finished) return false;
+
+    // 이미 진행 중이던 투표가 있으면 새 명단과 새 20초로 다시 시작
+    vote_ = AbortVote{};
+    vote_.active = true;
+    vote_.leaverId = leaverId;
+    vote_.remainingMs = kAbortVoteMs;
+    vote_.voters = voters;
+    return true;
+}
+
+void BattleInstance::UpdateVote(uint32_t dtMs)
+{
+    if (!vote_.active) return;
+    vote_.remainingMs = dtMs >= vote_.remainingMs ? 0 : vote_.remainingMs - dtMs;
+}
+
+bool BattleInstance::IsVoteExpired() const
+{
+    return vote_.active && vote_.remainingMs == 0;
+}
+
+void BattleInstance::CancelVote()
+{
+    vote_ = AbortVote{};
+}
+
+AbortVoteStart BattleInstance::BuildAbortVoteStart() const
+{
+    AbortVoteStart message{};
+    message.partyId = partyId_;
+    message.leaverId = vote_.leaverId;
+    message.voteSeconds = static_cast<uint16_t>((vote_.remainingMs + 999) / 1000);
+    message.totalVoters = static_cast<uint8_t>(vote_.voters.size());
+    message.requestedVotes = static_cast<uint8_t>(vote_.voters.size() / 2 + 1);   // 과반
+    return message;
+}
+
+bool BattleInstance::CastVote(PlayerId pid, bool stop)
+{
+    if (!vote_.active) return false;
+
+    // 투표 대상은 투표 시작 시점의 남은 파티원
+    if (std::find(vote_.voters.begin(), vote_.voters.end(), pid) == vote_.voters.end()) return false;
+
+    // 한 사람이 한 번만 투표할 수 있고, 먼저 낸 표를 유지
+    if (std::find(vote_.stopVotes.begin(), vote_.stopVotes.end(), pid) != vote_.stopVotes.end()) return false;
+    if (std::find(vote_.continueVotes.begin(), vote_.continueVotes.end(), pid) != vote_.continueVotes.end()) return false;
+
+    (stop ? vote_.stopVotes : vote_.continueVotes).push_back(pid);
+    return true;
+}
+
+VoteOutcome BattleInstance::TallyVote() const
+{
+    if (!vote_.active) return VoteOutcome::Pending;
+
+    const size_t voterCount = vote_.voters.size();
+    const size_t responded = vote_.stopVotes.size() + vote_.continueVotes.size();
+
+    // 전원이 응답했거나 제한 시간이 지났을 때만 확정
+    if (responded < voterCount && vote_.remainingMs > 0) return VoteOutcome::Pending;
+
+    // 과반 중단에 찬성하면 중단, 아니면 재개. 응답하지 않은 사람은 재개로 본다. 남은 사람이 한 명이면 그 한 명의 선택대로
+    const size_t required = voterCount / 2 + 1;
+    return vote_.stopVotes.size() >= required ? VoteOutcome::Abort : VoteOutcome::Continue;
+}
+
+AbortVoteResult BattleInstance::BuildAbortVoteResult(VoteOutcome outcome) const
+{
+    AbortVoteResult message{};
+    message.partyId = partyId_;
+    message.aborted = outcome == VoteOutcome::Abort ? 1 : 0;
+    message.stopVotes = static_cast<uint8_t>(vote_.stopVotes.size());
+    message.totalVoters = static_cast<uint8_t>(vote_.voters.size());
+    return message;
 }

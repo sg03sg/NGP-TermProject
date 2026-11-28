@@ -395,7 +395,147 @@ void CommandDispatcher::HandleSpawn(const Command& cmd) {
         << '\n';
 }
 
-void CommandDispatcher::HandleAbortVoteCast(const Command& cmd) { LogReceived(cmd, "ABORT_VOTE_CAST"); }
+void CommandDispatcher::HandleAbortVoteCast(const Command& cmd)
+{
+    AbortVoteCast request;
+    PacketHeader header;
+
+    if (!PacketCodec::Decode(cmd.packet, request, &header)) {
+        std::cout << "[ABORT_VOTE_CAST] Decode failed\n";
+        return;
+    }
+
+    auto reject = [&](ErrorCode error) {
+        RequestRejected message;
+        message.rejectedType = static_cast<uint16_t>(MessageType::ABORT_VOTE_CAST);
+        message.errorCode = static_cast<uint16_t>(error);
+        SendToSession(cmd.sessionId, PacketCodec::Encode(message, header.requestId));
+        };
+
+    // 투표자는 요청 본문이 아니라 접속 세션과 서버의 파티 소속 기록으로 확인
+    const PlayerId pid = PlayerOf(cmd.sessionId);
+    PartyManager& parties = server_.GetPartyManager();
+
+    if (pid == kInvalidPlayerId || !parties.IsInParty(pid) || parties.PartyOf(pid) != request.partyId) {
+        reject(ErrorCode::NotInBattle);
+        return;
+    }
+
+    const PartyId partyId = request.partyId;
+    const Party* party = parties.GetParty(partyId);
+    BattleInstance* battle = server_.FindBattle(partyId);
+
+    if (!party || party->Status() != PartyStatus::Running || !battle) {
+        reject(ErrorCode::NotInBattle);
+        return;
+    }
+
+    // 제한 시간이 지났거나 이미 확정된 투표에 늦게 도착한 응답은 오류가 아니므로 무시
+    if (!battle->IsVoteActive()) {
+        std::cout << "[ABORT_VOTE_CAST] partyId=" << partyId << " playerId=" << pid
+            << " 진행 중인 투표가 없어 무시" << std::endl;
+        return;
+    }
+
+    if (!battle->CastVote(pid, request.stop != 0)) {
+        std::cout << "[ABORT_VOTE_CAST] partyId=" << partyId << " playerId=" << pid
+            << " 이미 투표했거나 투표 대상이 아니어서 무시" << std::endl;
+        return;
+    }
+
+    std::cout << "[ABORT_VOTE_CAST] partyId=" << partyId << " playerId=" << pid
+        << " 선택=" << (request.stop != 0 ? "중단" : "재개") << std::endl;
+
+    ResolveAbortVote(partyId);   // 마지막 응답이면 바로 확정
+}
+
+void CommandDispatcher::StartAbortVote(PartyId partyId, PlayerId leaverId)
+{
+    const Party* party = server_.GetPartyManager().GetParty(partyId);
+    BattleInstance* battle = server_.FindBattle(partyId);
+
+    // 마지막 사람이 나가 파티가 사라졌다면 투표할 사람이 없음. 남은 전투는 BattleManager가 정리
+    if (!party || party->IsEmpty() || !battle) return;
+
+    if (!battle->StartAbortVote(leaverId, party->Members())) return;
+
+    const AbortVoteStart message = battle->BuildAbortVoteStart();
+    const PacketCodec::Packet packet = PacketCodec::Encode(message, 0);   // 공통 이벤트이므로 requestId는 0
+    if (packet.empty()) {
+        std::cout << "[ABORT_VOTE_START] Encode failed\n";
+        battle->CancelVote();
+        return;
+    }
+
+    SendToPlayers(party->Members(), packet);
+
+    std::cout << "[ABORT_VOTE_START] partyId=" << partyId
+        << " leaverId=" << leaverId
+        << " voters=" << static_cast<unsigned>(message.totalVoters)
+        << " requested=" << static_cast<unsigned>(message.requestedVotes)
+        << " seconds=" << message.voteSeconds << std::endl;
+}
+
+void CommandDispatcher::ResolveAbortVote(PartyId partyId)
+{
+    BattleInstance* battle = server_.FindBattle(partyId);
+    if (!battle || !battle->IsVoteActive()) return;
+
+    const VoteOutcome outcome = battle->TallyVote();
+    if (outcome == VoteOutcome::Pending) return;   // 아직 응답을 기다리는 중
+
+    // 투표 상태를 지우기 전에 결과 내용을 만든다.
+    const AbortVoteResult result = battle->BuildAbortVoteResult(outcome);
+    battle->CancelVote();
+
+    Party* party = server_.GetPartyManager().GetParty(partyId);
+    if (party && !party->IsEmpty()) {
+        const PacketCodec::Packet packet = PacketCodec::Encode(result, 0);   // 공통 이벤트이므로 requestId는 0
+        if (packet.empty()) std::cout << "[ABORT_VOTE_RESULT] Encode failed\n";
+        else SendToPlayers(party->Members(), packet);
+    }
+
+    std::cout << "[ABORT_VOTE_RESULT] partyId=" << partyId
+        << " aborted=" << static_cast<unsigned>(result.aborted)
+        << " stopVotes=" << static_cast<unsigned>(result.stopVotes)
+        << " totalVoters=" << static_cast<unsigned>(result.totalVoters) << std::endl;
+
+    if (outcome != VoteOutcome::Abort) return;   // 부결이면 전투는 그대로 계속
+
+    // 가결: 전투를 정리하고 파티를 대기 상태로 되돌린다. 파티 명단은 그대로 유지
+    server_.GetBattleManager().RemoveBattle(partyId);
+    if (party) {
+        party->SetStatus(PartyStatus::Waiting);
+        partyHandler_.BroadcastPartyState(partyId);   // 남은 파티원이 대기실 명단을 다시 받음
+    }
+    server_.GetLobbyBroadcaster().Invalidate();
+
+    std::cout << "[ABORT_VOTE] partyId=" << partyId << " 전투 정리 후 대기 상태로 복귀" << std::endl;
+}
+
+void CommandDispatcher::UpdateAbortVotes(uint32_t dtMs)
+{
+    // 집계하면 전투를 지울 수 있으므로, 만료된 파티는 순회가 끝난 뒤에 처리
+    std::vector<PartyId> expired;
+
+    for (auto& entry : server_.GetBattleManager().Battles()) {
+        BattleInstance& battle = *entry.second;
+        if (!battle.IsVoteActive()) continue;
+
+        // 전투가 이미 끝났다면
+        if (battle.IsFinished()) {
+            battle.CancelVote();
+            continue;
+        }
+
+        battle.UpdateVote(dtMs);
+        if (battle.IsVoteExpired()) expired.push_back(entry.first);
+    }
+
+    // 시간이 만료되면 응답하지 않은 사람은 재개로 보고 집계
+    for (PartyId partyId : expired) ResolveAbortVote(partyId);
+}
+
 void CommandDispatcher::HandleMarkerRequest(const Command& cmd)
 {
     MarkerRequest req;
@@ -521,7 +661,13 @@ void CommandDispatcher::HandleDisconnected(int sessionId)
     if (it == sessionToPlayer_.end()) return;   // HELLO 전에 끊김
     const PlayerId pid = it->second;
 
+    // 전투 중(Running)에 끊긴 것인지 제거하기 전에 기록한다.
+    const PartyId partyId = server_.GetPartyManager().PartyOf(pid);
+    const Party* partyBefore = server_.GetPartyManager().GetParty(partyId);
+    const bool wasRunning = partyBefore && partyBefore->Status() == PartyStatus::Running;
+
     partyHandler_.HandlePlayerLeft(pid);        // 파티에서 제거, 남은 파티원에게 PARTY_STATE
+    if (wasRunning) StartAbortVote(partyId, pid);   // 이탈자의 유닛은 맵에 남고, 남은 파티원이 중단 여부를 투표
     sessionToPlayer_.erase(it);
     playerToSession_.erase(pid);
     players_.erase(pid);
