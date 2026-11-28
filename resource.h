@@ -54,6 +54,7 @@
 #define IDB_CHAT_ICON                   161
 #define IDB_CHAT_WINDOW                 162
 #define IDB_CHAT_BUBBLE                 163
+#define IDB_VOTE_WINDOW                 164
 #define ID_TOOLS_RESET                  40002
 #define ID_SPEED_FAST                   40003
 #define ID_SPEED_SLOW                   40004
@@ -63,7 +64,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        164
+#define _APS_NEXT_RESOURCE_VALUE        165
 #define _APS_NEXT_COMMAND_VALUE         40007
 #define _APS_NEXT_CONTROL_VALUE         1001
 #define _APS_NEXT_SYMED_VALUE           101

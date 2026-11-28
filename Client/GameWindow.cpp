@@ -105,6 +105,8 @@ namespace {
 					input->PaintOverlay(memDC);
 					// 전투 화면에서는 병종 UI 오른쪽의 채팅 아이콘과 왼쪽에 열린 채팅창 표시
 					if (chat != nullptr && lobby != nullptr) chat->Draw(memDC, lobby->State().ChatLog());
+					// 진행 중인 중단 투표창은 전투 화면 오른쪽에 표시
+					if (lobby != nullptr) lobby->PaintVote(memDC);
 				}
 				BitBlt(hDC, 0, 0, kScreenWidth, kScreenHeight, memDC, 0, 0, SRCCOPY);
 

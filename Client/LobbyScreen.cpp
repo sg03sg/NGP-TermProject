@@ -167,6 +167,28 @@ void LobbyScreen::OnBattleInit(const BattleInit& message)
     Invalidate();
 }
 
+void LobbyScreen::OnAbortVoteStart(const AbortVoteStart& message)
+{
+    VoteState vote;   // 투표 중에 이탈이 또 생기면 새 투표로 교체
+    vote.active = true;
+    vote.partyId = message.partyId;
+    vote.leaverName = state_.KnownName(message.leaverId);
+    if (vote.leaverName.empty()) vote.leaverName = WideToUtf8(L"플레이어 ") + std::to_string(message.leaverId);
+    vote.requestedVotes = message.requestedVotes;
+    vote.totalVoters = message.totalVoters;
+    vote.voteSeconds = message.voteSeconds;
+    vote.deadline = std::chrono::steady_clock::now() + std::chrono::seconds(message.voteSeconds);
+
+    state_.ApplyVoteState(vote);
+    Invalidate();
+}
+
+void LobbyScreen::PaintVote(HDC hdc)
+{
+    if (state_.Screen() == ScreenState::Battle && state_.Vote().active)
+        partyUI_.DrawVote(hdc, state_.Vote());
+}
+
 bool LobbyScreen::IsPartyVisible() const
 {
     return state_.Screen() == ScreenState::PartyWaiting;

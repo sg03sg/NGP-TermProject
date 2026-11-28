@@ -26,9 +26,55 @@ namespace {
     constexpr int kLeaveWidth = 146;
     constexpr int kStartOffMargin = 4;   // 회색 버튼 이미지가 시작 버튼보다 사방으로 더 크게 덮는 폭
 
+    // 중단 투표창은 전장을 덜 가리도록 전투 화면의 오른쪽 가운데에 배치
+    constexpr int kVoteWidth = 267;
+    constexpr int kVoteLeft = 985;       // 창 테두리를 뺀 표시 영역의 오른쪽 끝에 여백을 둔 위치
+    constexpr int kVoteTop = 344;
+    constexpr int kVoteHeight = 213;
+
+    // 투표창 이미지 안쪽 좌표
+    constexpr int kVoteTextLeft = 28;
+    constexpr int kVoteTextWidth = 211;
+    constexpr int kVoteTextHeight = 17;
+    constexpr int kVoteLineCenterY[3] = { 69, 86, 101 };
+    constexpr int kVoteBarLeft = 34;     // 남은 시간 막대
+    constexpr int kVoteBarTop = 112;
+    constexpr int kVoteBarWidth = 170;
+    constexpr int kVoteBarHeight = 10;
+    constexpr int kVoteSecondsLeft = 207;   // 막대 오른쪽의 남은 초
+    constexpr int kVoteSecondsWidth = 32;
+
     RECT ScreenRect(int left, int top, int width, int height)
     {
         return RECT{ kPanelLeft + left, kPanelTop + top, kPanelLeft + left + width, kPanelTop + top + height };
+    }
+
+    RECT VoteRect(int left, int top, int width, int height)
+    {
+        return RECT{ kVoteLeft + left, kVoteTop + top, kVoteLeft + left + width, kVoteTop + top + height };
+    }
+
+    // 남은 시간만큼 채워진 막대와 남은 초 표시, 시간이 줄수록 초록에서 노랑과 빨강으로 변경
+    void DrawVoteTimeBar(HDC hdc, const VoteState& vote)
+    {
+        // 서버는 시작할 때만 제한 시간을 보내므로 남은 시간은 마감 시각으로 계산
+        const long long totalMs = vote.voteSeconds * 1000LL;
+        long long leftMs = std::chrono::duration_cast<std::chrono::milliseconds>(vote.deadline - std::chrono::steady_clock::now()).count();
+        if (leftMs < 0) leftMs = 0;
+        if (leftMs > totalMs) leftMs = totalMs;
+
+        const RECT track = VoteRect(kVoteBarLeft, kVoteBarTop, kVoteBarWidth, kVoteBarHeight);
+        DrawBox(hdc, track, RGB(12, 16, 26), RGB(160, 136, 88));
+
+        const int fillWidth = totalMs > 0 ? static_cast<int>((kVoteBarWidth - 4) * leftMs / totalMs) : 0;
+        if (fillWidth > 0) {
+            const COLORREF color = leftMs * 2 > totalMs ? RGB(106, 190, 56) : leftMs * 4 > totalMs ? RGB(235, 180, 45) : RGB(210, 56, 45);
+            const RECT fill = { track.left + 2, track.top + 2, track.left + 2 + fillWidth, track.bottom - 2 };
+            DrawBox(hdc, fill, color, color);
+        }
+
+        const RECT seconds = VoteRect(kVoteSecondsLeft, kVoteBarTop + kVoteBarHeight / 2 - kVoteTextHeight / 2, kVoteSecondsWidth, kVoteTextHeight);
+        DrawLabel(hdc, seconds, std::to_wstring((leftMs + 999) / 1000) + L"초", RGB(255, 255, 255), 13, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 }
 
@@ -41,17 +87,39 @@ PartyUI::~PartyUI()
 {
     if (panelBitmap_) DeleteObject(panelBitmap_);
     if (startOffBitmap_) DeleteObject(startOffBitmap_);
+    if (voteBitmap_) DeleteObject(voteBitmap_);
 }
 
 void PartyUI::LoadBitmaps()
 {
     if (panelBitmap_ == nullptr)    panelBitmap_ = LoadResourceBitmap(IDB_PARTY_WINDOW);
     if (startOffBitmap_ == nullptr) startOffBitmap_ = LoadResourceBitmap(IDB_PARTY_START_OFF);
+    if (voteBitmap_ == nullptr)     voteBitmap_ = LoadResourceBitmap(IDB_VOTE_WINDOW);
 }
 
 RECT PartyUI::PanelRect() { return RECT{ kPanelLeft, kPanelTop, kPanelLeft + kPanelWidth, kPanelTop + kPanelHeight }; }
 RECT PartyUI::StartButtonRect() { return ScreenRect(kStartLeft, kButtonTop, kStartWidth, kButtonHeight); }
 RECT PartyUI::LeaveButtonRect() { return ScreenRect(kLeaveLeft, kButtonTop, kLeaveWidth, kButtonHeight); }
+
+void PartyUI::DrawVote(HDC hdc, const VoteState& vote)
+{
+    LoadBitmaps();
+    DrawTransparentBitmap(hdc, voteBitmap_, kVoteLeft, kVoteTop);
+
+    const std::wstring leaver = Utf8ToWide(vote.leaverName) + L" 님이 전투에서 나갔습니다";
+    const std::wstring question = L"전투를 중단할까요?";
+    const std::wstring rule = std::to_wstring(vote.totalVoters) + L"명 중 " + std::to_wstring(vote.requestedVotes) + L"명 이상 찬성하면 중단";
+
+    const std::wstring lines[3] = { leaver, question, rule };
+    const COLORREF colors[3] = { RGB(255, 255, 255), RGB(255, 255, 255), RGB(169, 187, 223) };
+    const int sizes[3] = { 14, 13, 12 };
+    for (int i = 0; i < 3; ++i) {
+        const RECT line = VoteRect(kVoteTextLeft, kVoteLineCenterY[i] - kVoteTextHeight / 2, kVoteTextWidth, kVoteTextHeight);
+        DrawLabel(hdc, line, lines[i], colors[i], sizes[i], DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
+
+    DrawVoteTimeBar(hdc, vote);
+}
 
 void PartyUI::Draw(HDC hdc, const PartyState& partyState)
 {

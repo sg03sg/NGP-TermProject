@@ -1,5 +1,7 @@
 ﻿#pragma once
+#include <chrono>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 #include "Message.h"       // PartyState
@@ -26,6 +28,18 @@ struct ChatEntry {
 };
 
 constexpr size_t kMaxChatLog = 100;   // 클라이언트가 보관하는 채팅 줄 수, 서버가 보관하는 내역 수와 같음
+
+// 중단 투표창에 보여줄 상태
+struct VoteState {
+    bool        active = false;       // 투표창 표시 여부
+    uint32_t    partyId = 0;
+    std::string leaverName;           // 나간 사람 이름, UTF-8
+    uint8_t     requestedVotes = 0;   // 중단에 필요한 찬성 수
+    uint8_t     totalVoters = 0;      // 투표 인원
+    uint16_t    voteSeconds = 0;      // 투표 제한 시간, 남은 시간 막대의 기준
+    std::chrono::steady_clock::time_point deadline;   // 투표 마감 시각
+};
+
 class ClientState {
 private:
     // 로비·파티 ----
@@ -41,8 +55,8 @@ private:
     std::vector<ChatEntry>    chatLog_;                          // 받은 채팅 내역
 
     // 전투 상태·결과
-
-
+    VoteState                       vote_;          // 중단 투표 표시 상태
+    std::map<PlayerId, std::string> knownNames_;    // 파티 명단에서 본 이름, 나간 사람의 이름 표시에 사용
 
 public:
     //로비·파티 ----
@@ -51,7 +65,10 @@ public:
     void ApplyLobbyState(const std::vector<LobbyMapInfo>& maps);  // 로비 현황 교체
     void ApplyBattleInit(const BattleInit& message);
     void AppendChat(const ChatEntry& entry);                      // 채팅 한 줄 추가, 넘치면 오래된 것부터 삭제
-    void EnterResult() { screen_ = ScreenState::Result; }
+    void EnterResult() { screen_ = ScreenState::Result; vote_ = VoteState{}; }
+    void ApplyVoteState(const VoteState& vote) { vote_ = vote; }  // 투표 진행 상황 반영
+    std::string KnownName(PlayerId id) const;                     // 명단에서 본 이름, 없으면 빈 문자열
+    const VoteState& Vote() const { return vote_; }
     const BattleInit& Battle() const { return battle_; }
     const std::vector<ChatEntry>& ChatLog() const { return chatLog_; }
     void Clear();                                                 // 로비 복귀 시 초기화
