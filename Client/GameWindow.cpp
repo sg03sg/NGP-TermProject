@@ -5,6 +5,7 @@
 #include "LobbyScreen.h"
 #include "InputController.h"
 #include "LobbyUiCommon.h"
+#include <algorithm>
 #include <climits>
 #include <cstdio>
 
@@ -25,7 +26,7 @@ namespace {
 		case WM_CREATE:
 			Renderer_Init(((LPCREATESTRUCT)lParam)->hInstance);
 			break;
-		
+
 		case WM_LBUTTONDOWN:
 			// 클릭 위치 판별과 화면별 분배는 InputController가 담당
 			if (input != nullptr) input->OnLButtonDown(LOWORD(lParam), HIWORD(lParam));
@@ -243,7 +244,7 @@ void GameWindow_ApplyUnitCreated(const UnitCreated& message)
 	// 기존 화면 목록의 병종별 순서와 같은 병종 내 소환 순서를 유지한다.
 	auto& units = gameBattle.GetUnits();
 	auto position = units.begin();
-	while (position != units.end() && position->unit.GetType() <= type) 
+	while (position != units.end() && position->unit.GetType() <= type)
 	{
 		++position;
 	}
@@ -287,9 +288,75 @@ void GameWindow_ApplyBattleState(const BattleState& message)
 
 		unit->x = newX;
 		unit->y = newY;
+
+		// 서버가 계산한 HP를 반영
+		const int serverHp = static_cast<int>(state.hp);
+		if (state.hp <= INT_MAX && serverHp < unit->GetHp()) {
+			unit->TakeDamage(unit->GetHp() - serverHp);
+		}
+	}
+
+	// 이번 상태에 없는 병력은 서버에서 죽어서 사라진 병력이므로 화면에서도 지움
+	{
+		auto& units = gameBattle.GetUnits();
+		units.erase(
+			std::remove_if(units.begin(), units.end(),
+				[&message](const BattleUnit& entry) {
+					for (const UnitStateInfo& state : message.units) {
+						if (static_cast<int>(state.unitId) == entry.unit.GetId()) {
+							return false;
+						}
+					}
+					return true;
+				}),
+			units.end());
 	}
 
 	const int stageIdx = static_cast<int>(gameState) - static_cast<int>(STATE_STAGE1);
+
+	// 방어타워가 쏜 포탄과 인페르노 빔을 서버 상태로 매번 다시 채운다.
+	cannonShotCount = 0;
+	for (const TowerShotInfo& info : message.shots) {
+		if (cannonShotCount >= MAX_EFFECTS || info.x > INT_MAX || info.y > INT_MAX) break;
+
+		shot s = {};
+		s.x = static_cast<float>(info.x);
+		s.y = static_cast<float>(info.y);
+		s.active = TRUE;
+		s.isMortarShot = (info.kind == 1);
+		s.totalLife = 10;                     // 박격포 비행 시간
+		s.life = static_cast<int>(info.remainingMs / 200);
+		cannonShots[cannonShotCount++] = s;
+	}
+
+	infernoEffectCount = 0;
+	if (stageIdx >= 0 && stageIdx < 3) {
+		for (int i = 0; i < infernoCount[stageIdx]; ++i) {
+			infernos[stageIdx][i].isAttacking = FALSE;
+		}
+
+		for (const InfernoBeamInfo& beam : message.beams) {
+			if (infernoEffectCount >= 50) break;
+
+			for (int i = 0; i < infernoCount[stageIdx]; ++i) {
+				if (infernos[stageIdx][i].structureId != beam.towerId) continue;
+
+				infernos[stageIdx][i].isAttacking = TRUE;
+				infernos[stageIdx][i].targetId = static_cast<int>(beam.targetUnitId);
+
+				InfernoEffect effect = {};
+				effect.x = static_cast<float>(infernos[stageIdx][i].x + 32);
+				effect.y = static_cast<float>(infernos[stageIdx][i].y + 32);
+				effect.life = 999;
+				effect.active = TRUE;
+				effect.targetId = static_cast<int>(beam.targetUnitId);
+				effect.sourceTowerId = i;
+				infernoEffects[infernoEffectCount++] = effect;
+				break;
+			}
+		}
+	}
+
 	if (stageIdx >= 0 && stageIdx < 3) {
 		// 1. 서버가 보낸 모든 건물의 HP와 active를 먼저 갱신한다.
 		for (const StructureStateInfo& state : message.structures) {
