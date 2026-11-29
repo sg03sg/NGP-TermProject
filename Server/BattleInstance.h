@@ -61,6 +61,8 @@ struct Tower {                  // towers_ : 적 방어타워 사본
     uint32_t maxHp = 0;
     bool     destroyed = false;
     uint8_t  type = static_cast<uint8_t>(StructureKind::Cannon);   // StructureKind 값
+    uint32_t cooldownMs = 0;    // 다음 공격까지 남은 시간
+    int      targetUnitId = -1; // 인페르노가 붙잡고 있는 병력 ID
 };
 
 struct Structure {              // townHall_ : 핵심 구조물
@@ -104,6 +106,17 @@ struct MapData {
     Structure          townHall;
 };
 
+// 방어타워가 쏜 포탄 (서버 내부 계산용)
+struct TowerShot {
+    bool     mortar = false;
+    double   x = 0.0;
+    double   y = 0.0;
+    double   targetX = 0.0;     // 박격포: 착탄 지점
+    double   targetY = 0.0;
+    int      targetUnitId = -1; // 대포: 따라가는 병력
+    uint32_t remainingMs = 0;   // 남은 비행 시간
+};
+
 
 class BattleInstance {
 private:
@@ -118,6 +131,7 @@ private:
     uint32_t                 tick_ = 0;         // 경과 틱 수
     uint32_t                 remainingMs_ = 0;  // 남은 제한 시간
     BattleResultState result_;
+    std::vector<TowerShot>   towerShots_;       // 날아가는 중인 대포알과 박격포탄
 
 public:
     explicit BattleInstance(PartyId partyId);
@@ -150,4 +164,5 @@ public:
     const std::vector<BattleUnit>& GetUnits() const;
     BattleInit BuildBattleInit() const;
     const PlayerState* FindPlayer(PlayerId pid) const;
+    void UpdateTowerAttacks(uint32_t dtMs);                                        // 방어타워 -> 병력 공격 (대포, 박격포, 인페르노)
 };
