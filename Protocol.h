@@ -47,7 +47,10 @@ enum class MessageType : std::uint16_t {
 	ABORT_VOTE_START = 19,
 	ABORT_VOTE_CAST = 20,
 	ABORT_VOTE_RESULT = 21,
-	// 점 찍기 검증 확인용 
+	// 점 찍기 검증 확인용 (삭제예정)
 	MARKER_REQUEST = 22,
-	MARKER_PLACED = 23
+	MARKER_PLACED = 23,
+
+	SHOP_REQUEST = 25,
+	SHOP_STATE = 26,
 };

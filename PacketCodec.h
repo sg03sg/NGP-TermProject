@@ -38,6 +38,10 @@ public:
     static Packet Encode(const ManaState& message, uint32_t requestId = 0);
     static Packet Encode(const RequestRejected& message, uint32_t requestId = 0);
 
+    // 상점
+    static Packet Encode(const ShopRequest& message, uint32_t requestId = 0);
+    static Packet Encode(const ShopState& message, uint32_t requestId = 0);
+
     // 전투 진행 및 결과
     static Packet Encode(const BattleState& message, uint32_t requestId = 0);
     static Packet Encode(const BattleProgress& message, uint32_t requestId = 0);
@@ -78,6 +82,10 @@ public:
     static bool Decode(const Packet& packet, UnitCreated& out, PacketHeader* header = nullptr);
     static bool Decode(const Packet& packet, ManaState& out, PacketHeader* header = nullptr);
     static bool Decode(const Packet& packet, RequestRejected& out, PacketHeader* header = nullptr);
+
+    // 상점
+    static bool Decode(const Packet& packet, ShopRequest& out, PacketHeader* header = nullptr);
+    static bool Decode(const Packet& packet, ShopState& out, PacketHeader* header = nullptr);
 
     // 전투 진행 및 결과
     static bool Decode(const Packet& packet, BattleState& out, PacketHeader* header = nullptr);

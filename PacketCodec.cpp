@@ -225,6 +225,22 @@ Packet PacketCodec::Encode(const ManaState& message, uint32_t requestId)
     return BuildPacket(MessageType::MANA_STATE, requestId, payload);
 }
 
+Packet PacketCodec::Encode(const ShopRequest& message, uint32_t requestId)
+{
+    Packet payload;
+    Write(payload, message.action);
+    return BuildPacket(MessageType::SHOP_REQUEST, requestId, payload);
+}
+
+Packet PacketCodec::Encode(const ShopState& message, uint32_t requestId)
+{
+    Packet payload;
+    WriteFields(payload, message.stars, message.upgrades.attackLevel,
+                message.upgrades.moveSpeedLevel, message.upgrades.attackSpeedLevel,
+                message.bestStars[0], message.bestStars[1], message.bestStars[2]);
+    return BuildPacket(MessageType::SHOP_STATE, requestId, payload);
+}
+
 Packet PacketCodec::Encode(const RequestRejected& message, uint32_t requestId)
 {
     Packet payload;
@@ -532,6 +548,18 @@ namespace {
         return reader.ReadFields(message.mana, message.maxMana);
     }
 
+    bool Deserialize(PacketReader& reader, ShopRequest& message)
+    {
+        return reader.Read(message.action);
+    }
+
+    bool Deserialize(PacketReader& reader, ShopState& message)
+    {
+        return reader.ReadFields(message.stars, message.upgrades.attackLevel,
+                                 message.upgrades.moveSpeedLevel, message.upgrades.attackSpeedLevel,
+                                 message.bestStars[0], message.bestStars[1], message.bestStars[2]);
+    }
+
     bool Deserialize(PacketReader& reader, RequestRejected& message)
     {
         return reader.ReadFields(message.rejectedType, message.errorCode);
@@ -713,6 +741,16 @@ bool PacketCodec::Decode(const Packet& packet, UnitCreated& out, PacketHeader* h
 bool PacketCodec::Decode(const Packet& packet, ManaState& out, PacketHeader* header)
 {
     return DecodePacket(packet, MessageType::MANA_STATE, out, header);
+}
+
+bool PacketCodec::Decode(const Packet& packet, ShopRequest& out, PacketHeader* header)
+{
+    return DecodePacket(packet, MessageType::SHOP_REQUEST, out, header);
+}
+
+bool PacketCodec::Decode(const Packet& packet, ShopState& out, PacketHeader* header)
+{
+    return DecodePacket(packet, MessageType::SHOP_STATE, out, header);
 }
 
 bool PacketCodec::Decode(const Packet& packet, RequestRejected& out, PacketHeader* header)

@@ -60,6 +60,7 @@ RECT doorRects[3] = {
 POINT barbarianPos = { 0 };
 int barbarianMenuFrame = 0;
 RECT shopButton = { 50, 800, 200, 860 };
+RECT shopExitButton = { 1160, 210, 1210, 260 };
 RECT shopunit = { 0, 270, 300, 400 };
 RECT btnAtk = { 540, 700, 740, 740 };
 RECT btnSpeed = { 540, 760, 740, 800 };

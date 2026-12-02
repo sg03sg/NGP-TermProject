@@ -281,6 +281,13 @@ static void DrawMenuScreen(HDC mDC, int width, int height) {
 
 }
 
+RECT ShopResetButtonRect()
+{
+    const int x = uis[3].x;
+    const int top = 960 - uis[3].y - 150;
+    return RECT{ x, top, x + 150, top + 50 };
+}
+
 static void DrawShopScreen(HDC mDC) {
     if (hShopMap) {
         HDC memDC = CreateCompatibleDC(mDC);
@@ -344,11 +351,18 @@ static void DrawShopScreen(HDC mDC) {
     wsprintf(atk_speedlevel, _T("레벨 : %d"), unitRate);
     TextOut(mDC, btnRate.right + 50, (btnRate.bottom + btnRate.top) / 2, atk_speedlevel, lstrlen(atk_speedlevel));
 
-    RECT btnupgrade = { uis[3].x, 960 - uis[3].y - 150, uis[3].x + 150, 960 - uis[3].y - 100 };
-    Rectangle(mDC, uis[3].x, 960 - uis[3].y - 150, uis[3].x + 150, 960 - uis[3].y - 100);
+    RECT btnupgrade = ShopResetButtonRect();
+    Rectangle(mDC, btnupgrade.left, btnupgrade.top, btnupgrade.right, btnupgrade.bottom);
     SetTextColor(mDC, RGB(0, 0, 0));
     DrawText(mDC, _T("업그레이드 초기화"), -1, &btnupgrade, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
+    RECT exitButton = shopExitButton;
+    FillRect(mDC, &exitButton, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+    SetBkMode(mDC, TRANSPARENT);
+    SetTextColor(mDC, RGB(0, 0, 0));
+
+    DrawText(mDC, _T("뒤로"), -1, &exitButton,
+        DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
 static int battleStars = -1;

@@ -433,18 +433,22 @@ void GameWindow_ApplyBattleProgress(const BattleProgress& progress)
 	GameWindow_Invalidate();
 }
 
-void GameWindow_ApplyBattleResult(const BattleResult& result)
+void GameWindow_ApplyShopState(const ShopState& shop)
 {
-	const int stageIdx = static_cast<int>(gameState) - static_cast<int>(STATE_STAGE1);
-	const int earnedStars = result.stars;
+	starCount = shop.stars;
+	unitAtk = shop.upgrades.attackLevel;
+	unitSpeed = shop.upgrades.moveSpeedLevel;
+	unitRate = shop.upgrades.attackSpeedLevel;
 
-	if (stageIdx >= 0 && stageIdx < 3 && earnedStars <= 3) {
-		if (earnedStars > earn_star[stageIdx]) {
-			starCount += earnedStars - earn_star[stageIdx];
-			earn_star[stageIdx] = earnedStars;
-		}
+	for (std::size_t i = 0; i < shop.bestStars.size(); ++i) {
+		earn_star[i] = shop.bestStars[i];
 	}
 
+	GameWindow_Invalidate();
+}
+
+void GameWindow_ApplyBattleResult(const BattleResult& result)
+{
 	victory = (result.reason == 1);
 	gameEnd = TRUE;
 	gameState = STATE_END;

@@ -149,6 +149,31 @@ void CommandDispatcher::SendBattleResult(const BattleResult& message)
 
     SendToPlayers(party->Members(), packet);
     party->SetStatus(PartyStatus::Finished);
+
+    const MapId mapId = party->GetMapId();
+    if (mapId == 0 || message.stars > 3) {
+        return;
+    }
+
+    const auto stageIndex = static_cast<std::size_t>(mapId - 1);
+    for (PlayerId pid : party->Members()) {
+        const auto it = shopByPlayer_.find(pid);
+        if (it == shopByPlayer_.end()) {
+            continue;
+        }
+
+        ShopState& shop = it->second;
+        if (stageIndex >= shop.bestStars.size()) {
+            continue;
+        }
+
+        uint8_t& best = shop.bestStars[stageIndex];
+        if (message.stars > best) {
+            shop.stars = static_cast<uint16_t>(shop.stars + message.stars - best);
+            best = message.stars;
+            SendToPlayer(pid, PacketCodec::Encode(shop));
+        }
+    }
 }
 
 PlayerId CommandDispatcher::PlayerOf(int sessionId) const
@@ -179,6 +204,7 @@ void CommandDispatcher::DispatchPacket(const Command& cmd)
     case MessageType::START_GAME:       HandleStartGame(cmd);       break;
     case MessageType::LEAVE_PARTY:      HandleLeaveParty(cmd);      break;
     case MessageType::CHAT_SEND:        HandleChatSend(cmd);        break;
+    case MessageType::SHOP_REQUEST:     HandleShopRequest(cmd);     break;
     case MessageType::SPAWN_REQUEST:    HandleSpawn(cmd);           break;
     case MessageType::ABORT_VOTE_CAST:  HandleAbortVoteCast(cmd);   break;
     case MessageType::MARKER_REQUEST:   HandleMarkerRequest(cmd);   break;
@@ -205,11 +231,13 @@ void CommandDispatcher::HandleHello(const Command& cmd)
     sessionToPlayer_[cmd.sessionId] = pid;
     playerToSession_[pid] = cmd.sessionId;
     players_[pid] = hello.name;
+    const ShopState& shop = shopByPlayer_.try_emplace(pid).first->second;
     std::cout << "[CommandDispatcher] 세션 " << cmd.sessionId << ": HELLO \"" << hello.name << "\" -> 플레이어 " << pid << std::endl;
 
     Welcome welcome;
     welcome.playerId = pid;
     SendToSession(cmd.sessionId, PacketCodec::Encode(welcome, header.requestId));
+    SendToSession(cmd.sessionId, PacketCodec::Encode(shop));
     server_.GetLobbyBroadcaster().Invalidate();
 }
 
@@ -293,6 +321,77 @@ void CommandDispatcher::HandleChatSend(const Command& cmd)
         << " 본문 " << chat.text.size() << "바이트" << std::endl;
 }
 
+void CommandDispatcher::HandleShopRequest(const Command& cmd)
+{
+    ShopRequest request{};
+    PacketHeader header{};
+    if (!PacketCodec::Decode(cmd.packet, request, &header)) {
+        return;
+    }
+
+    const PlayerId pid = PlayerOf(cmd.sessionId);
+    const auto it = shopByPlayer_.find(pid);
+    if (it == shopByPlayer_.end()) {
+        return;
+    }
+
+    auto reject = [&](ShopError error) {
+        RequestRejected reply{};
+        reply.rejectedType = static_cast<uint16_t>(MessageType::SHOP_REQUEST);
+        reply.errorCode = static_cast<uint16_t>(error);
+        SendToSession(cmd.sessionId, PacketCodec::Encode(reply, header.requestId));
+    };
+
+    const PartyManager& parties = server_.GetPartyManager();
+    const Party* party = parties.GetParty(parties.PartyOf(pid));
+    if (party && party->Status() != PartyStatus::Waiting) {
+        reject(ShopError::NotAvailable);
+        return;
+    }
+
+    ShopState& shop = it->second;
+    const ShopAction action = static_cast<ShopAction>(request.action);
+    if (action == ShopAction::Reset) {
+        shop.upgrades = UnitUpgrades{};
+        shop.stars = static_cast<uint16_t>(
+            shop.bestStars[0] + shop.bestStars[1] + shop.bestStars[2]);
+    }
+    else {
+        uint8_t* level = nullptr;
+        switch (action) {
+        case ShopAction::UpgradeAttack:
+            level = &shop.upgrades.attackLevel;
+            break;
+        case ShopAction::UpgradeMoveSpeed:
+            level = &shop.upgrades.moveSpeedLevel;
+            break;
+        case ShopAction::UpgradeAttackSpeed:
+            level = &shop.upgrades.attackSpeedLevel;
+            break;
+        default:
+            reject(ShopError::InvalidAction);
+            return;
+        }
+
+        constexpr uint8_t maxUpgradeLevel = 3;
+        if (*level >= maxUpgradeLevel) {
+            reject(ShopError::MaxLevel);
+            return;
+        }
+
+        const uint16_t cost = *level + 1;
+        if (shop.stars < cost) {
+            reject(ShopError::NotEnoughStars);
+            return;
+        }
+
+        shop.stars -= cost;
+        ++(*level);
+    }
+
+    SendToSession(cmd.sessionId, PacketCodec::Encode(shop, header.requestId));
+}
+
 void CommandDispatcher::HandleSpawn(const Command& cmd) {
     SpawnRequest request;
     PacketHeader header;
@@ -345,10 +444,17 @@ void CommandDispatcher::HandleSpawn(const Command& cmd) {
         static_cast<int32_t>(request.y)
     };
 
+    const auto shop = shopByPlayer_.find(pid);
+    if (shop == shopByPlayer_.end()) {
+        reject(ErrorCode::NotInBattle);
+        return;
+    }
+
     const Result result = battle->TrySpawnUnit(
         pid,
         static_cast<UnitType>(request.unitType),
-        position);
+        position,
+        shop->second.upgrades);
 
     if (!result.success) {
         reject(result.error);
@@ -525,5 +631,6 @@ void CommandDispatcher::HandleDisconnected(int sessionId)
     sessionToPlayer_.erase(it);
     playerToSession_.erase(pid);
     players_.erase(pid);
+    shopByPlayer_.erase(pid);
     server_.GetLobbyBroadcaster().Invalidate();
 }

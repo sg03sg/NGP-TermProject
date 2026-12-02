@@ -52,6 +52,7 @@ struct BattleUnit {
     Unit unit;
     double preciseX = static_cast<double>(unit.x);
     double preciseY = static_cast<double>(unit.y);
+    int attackIntervalMs = 2200;
 };
 
 struct Tower {                  // towers_ : 적 방어타워 사본
@@ -134,7 +135,9 @@ public:
     ~BattleInstance() = default;
 
     bool Initialize(const MapData& mapData, const std::vector<PlayerId>& members); // 사본 복사와 초기화
-    Result TrySpawnUnit(PlayerId pid, UnitType t, Position pos);                   // 검사·생성·마나 차감
+    // 검사·생성·마나 차감
+    Result TrySpawnUnit(PlayerId pid, UnitType t, Position pos,
+                        const UnitUpgrades& upgrades = {});
     void Update(uint32_t dtMs);                                                    // 이동·공격·피해 계산
     void RemoveDeadEntities();                                                     // 순서를 지키며 제거
     void CheckResult();                                                            // 종료 조건 판정

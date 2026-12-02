@@ -42,4 +42,6 @@ void GameWindow_ApplyBattleProgress(const BattleProgress& progress);
 
 void GameWindow_ApplyBattleResult(const BattleResult& result);
 
+void GameWindow_ApplyShopState(const ShopState& shop);
+
 void GameWindow_ReturnToLobby();
