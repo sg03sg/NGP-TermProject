@@ -10,6 +10,8 @@
 #include "LobbyScreen.h"
 #include "InputController.h"
 #include "ChatUI.h"
+#include "NicknameUI.h"
+#include "LobbyUiCommon.h"
 #include "GameWindow.h"
 
 #include <sstream>
@@ -438,25 +440,6 @@ static bool ProcessReceived(NetworkClient& client, PacketBuffer& packetBuffer, L
 	}
 }
 
-static bool ReadNickname(std::string& nickname)
-{
-	char line[64];
-	for (;;) {
-		printf("닉네임을 입력하세요: ");
-		if (fgets(line, sizeof(line), stdin) == NULL) return false;
-
-		size_t len = strlen(line);
-		while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
-			line[--len] = '\0';
-
-		if (len > 0) {
-			nickname = line;
-			return true;
-		}
-		printf("닉네임이 비어 있습니다.\n");
-	}
-}
-
 // 게임 루프에서 로딩 갱신, 네트워크 수신, 콘솔 좌표 입력 처리
 class ClientMode : public GameMode {
 public:
@@ -543,36 +526,8 @@ int main(int argc, char* argv[])
 	}
 	printf("[TCP 클라이언트] 서버 접속: IP=%s, 포트=%d\n", serverip, port);
 
-	// 1. 닉네임 입력 후 HELLO 전송
+	// 1. 내 플레이어 정보, 닉네임은 로딩 화면에서 입력받은 뒤 채움
 	LocalPlayer player;
-	if (!ReadNickname(player.nickname)) {
-		client.Disconnect();
-		NetworkClient::Cleanup();
-		return 1;
-	}
-
-	// 콘솔 입력은 코드 페이지 949라서 UTF-8로 변환 후 전송
-	unsigned int inputCodePage = GetConsoleCP();
-	if (inputCodePage == 0) inputCodePage = CP_ACP;
-
-	Hello hello;
-	if (!ToUtf8(player.nickname, inputCodePage, hello.name)) {
-		printf("[오류] 닉네임을 UTF-8로 바꾸지 못했습니다. (입력 코드 페이지 %u)\n", inputCodePage);
-		client.Disconnect();
-		NetworkClient::Cleanup();
-		return 1;
-	}
-	hello.nmaeLength = (uint16_t)hello.name.size();
-
-	uint32_t helloId = player.IssueRequestId();
-	if (!SendPacket(client, PacketCodec::Encode(hello, helloId))) {
-		printf("[오류] HELLO 전송 실패\n");
-		client.Disconnect();
-		NetworkClient::Cleanup();
-		return 1;
-	}
-	printf("[송신] HELLO 닉네임=%s (UTF-8 %zu바이트) 요청번호 %u\n", player.nickname.c_str(), hello.name.size(), helloId);
-	printf("WELCOME을 기다리는 중... (창을 닫거나 콘솔에서 q 입력 시 종료)\n");
 
 	// 2. 게임 창 실행
 	HWND hWnd = GameWindow_Create(GetModuleHandle(NULL));
@@ -600,10 +555,35 @@ int main(int argc, char* argv[])
 	InputController inputController(lobbyScreen, chatUI, sendToServer, nextRequestId);
 	GameWindow_SetInput(&inputController);
 
+	// 로딩 화면에서 닉네임을 입력받아 서버로 HELLO를 보내고 로딩을 시작
+	NicknameUI nicknameUI([&client, &player](const std::wstring& nickname) {
+		Hello hello;
+		hello.name = WideToUtf8(nickname);
+		hello.nmaeLength = static_cast<uint16_t>(hello.name.size());
+
+		const uint32_t helloId = player.IssueRequestId();
+		if (!SendPacket(client, PacketCodec::Encode(hello, helloId))) {
+			printf("[오류] HELLO 전송 실패\n");
+			return false;
+		}
+
+		// 콘솔 출력용 닉네임은 시스템 코드 페이지로 변환
+		char consoleName[128] = {};
+		WideCharToMultiByte(CP_ACP, 0, nickname.c_str(), -1, consoleName, sizeof(consoleName), nullptr, nullptr);
+		player.nickname = consoleName;
+		printf("[송신] HELLO 닉네임=%s (UTF-8 %zu바이트) 요청번호 %u\n", player.nickname.c_str(), hello.name.size(), helloId);
+		printf("WELCOME을 기다리는 중... (창을 닫거나 콘솔에서 q 입력 시 종료)\n");
+
+		GameWindow_StartLoading();
+		return true;
+	});
+	GameWindow_SetNickname(&nicknameUI);
+
 	PacketBuffer packetBuffer;
 	ClientMode mode(client, player, packetBuffer);
 	GameFramework::Run(hWnd, &mode);
 
+	GameWindow_SetNickname(nullptr);
 	GameWindow_SetInput(nullptr);
 	GameWindow_SetChat(nullptr);
 	GameWindow_SetLobby(nullptr);

@@ -7,10 +7,14 @@
 class LobbyScreen;
 class InputController;
 class ChatUI;
+class NicknameUI;
 
-// 게임 창 생성 후 로딩 타이머 시작
+// 게임 창 생성, 로딩은 닉네임을 입력한 뒤 GameWindow_StartLoading으로 시작
 // 화면은 Renderer 모듈이 그리고, 창은 메시지 루프를 가진 GameFramework::Run에서 갱신
 HWND GameWindow_Create(HINSTANCE hInst);
+
+// 로딩 타이머 시작, 닉네임을 서버로 보낸 뒤 호출
+void GameWindow_StartLoading();
 
 // GameFramework 타이머 틱마다 호출
 void GameWindow_OnTimer(int timerId);
@@ -23,6 +27,9 @@ void GameWindow_SetChat(ChatUI* chat);
 
 // 창의 마우스 클릭과 키 입력을 넘겨줄 대상 등록
 void GameWindow_SetInput(InputController* input);
+
+// 로딩 화면에 얹어 그릴 닉네임 입력 UI 등록, 입력하는 동안 키 입력은 이 UI가 먼저 받음
+void GameWindow_SetNickname(NicknameUI* nickname);
 
 // BATTLE_INIT 내용으로 구조물·마나·시간을 채우고 해당 스테이지의 전투 화면으로 전환
 void GameWindow_EnterBattle(const BattleInit& message, uint32_t myPlayerId);

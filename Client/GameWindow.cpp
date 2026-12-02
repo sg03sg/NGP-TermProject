@@ -5,6 +5,7 @@
 #include "LobbyScreen.h"
 #include "InputController.h"
 #include "ChatUI.h"
+#include "NicknameUI.h"
 #include "LobbyUiCommon.h"
 #include <imm.h>
 
@@ -24,6 +25,13 @@ namespace {
 	LobbyScreen* lobby = nullptr;
 	ChatUI* chat = nullptr;
 	InputController* input = nullptr;
+	NicknameUI* nickname = nullptr;
+
+	// 로딩 화면에서 닉네임을 입력받는 중인지
+	bool IsNicknameActive()
+	{
+		return nickname != nullptr && nickname->IsActive();
+	}
 
 	// IME가 만든 문자열 중 flag에 해당하는 부분을 읽음, lParam에 해당 flag가 없으면 빈 문자열
 	std::wstring ReadImeString(HIMC context, DWORD flag, LPARAM lParam)
@@ -69,17 +77,21 @@ namespace {
 				composing = ReadImeString(context, GCS_COMPSTR, lParam);
 				ImmReleaseContext(hWnd, context);
 			}
-			if (input != nullptr) input->OnImeComposition(result, composing);
+			// 닉네임 입력 중에는 닉네임 입력창이 받고, 그 뒤에는 채팅창으로 전달
+			if (IsNicknameActive()) nickname->OnComposition(result, composing);
+			else if (input != nullptr) input->OnImeComposition(result, composing);
 			return 0;
 		}
 
 		case WM_IME_ENDCOMPOSITION:
-			if (input != nullptr) input->OnImeComposition(std::wstring(), std::wstring());
+			if (IsNicknameActive()) nickname->OnComposition(std::wstring(), std::wstring());
+			else if (input != nullptr) input->OnImeComposition(std::wstring(), std::wstring());
 			return 0;
 
 		case WM_CHAR:
-			// 키보드 글자 입력도 InputController를 거쳐 채팅창으로 전달
-			if (input != nullptr) input->OnChar(static_cast<wchar_t>(wParam));
+			// 키보드 글자 입력은 닉네임 입력 중에는 입력창이 받고, 그 뒤에는 InputController를 거쳐 채팅창으로 전달
+			if (IsNicknameActive()) nickname->OnChar(static_cast<wchar_t>(wParam));
+			else if (input != nullptr) input->OnChar(static_cast<wchar_t>(wParam));
 			return 0;
 
 		case WM_PAINT: {
@@ -88,14 +100,16 @@ namespace {
 
 			const bool menuOverlay = lobby != nullptr && !isLoading && gameState == STATE_MENU;
 			const bool battleOverlay = input != nullptr && !isLoading && gameState >= STATE_STAGE1 && gameState <= STATE_STAGE3;
+			const bool nicknameOverlay = isLoading && IsNicknameActive();
 
-			if (menuOverlay || battleOverlay) {
-				// 기존 화면을 백버퍼에 그린 뒤 메뉴의 파티 대기창이나 전투의 병종 선택 표시를 얹어 한 번에 복사
+			if (menuOverlay || battleOverlay || nicknameOverlay) {
+				// 기존 화면을 백버퍼에 그린 뒤 로딩 화면의 닉네임 입력창, 메뉴의 파티 대기창, 전투의 병종 선택 표시를 얹어 한 번에 복사
 				HDC memDC = CreateCompatibleDC(hDC);
 				HBITMAP backBuffer = CreateCompatibleBitmap(hDC, kScreenWidth, kScreenHeight);
 				HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, backBuffer);
 
 				Renderer_Paint(hWnd, memDC);
+				if (nicknameOverlay) nickname->Draw(memDC);
 				if (menuOverlay) {
 					lobby->PaintOverlay(memDC);
 					// 파티 대기창이 떠 있을 때만 채팅 아이콘과 채팅창 표시
@@ -190,9 +204,13 @@ HWND GameWindow_Create(HINSTANCE hInst)
 	ShowWindow(hWnd, SW_SHOW);
 	UpdateWindow(hWnd);
 
-	GameFramework::StartTimer(IDT_LOADING_TIMER, 100, false);
-
+	// 로딩은 닉네임을 입력한 뒤 GameWindow_StartLoading에서 시작
 	return hWnd;
+}
+
+void GameWindow_StartLoading()
+{
+	GameFramework::StartTimer(IDT_LOADING_TIMER, 100, false);
 }
 
 void GameWindow_OnTimer(int timerId)
@@ -222,6 +240,12 @@ void GameWindow_SetChat(ChatUI* chatUI)
 void GameWindow_SetInput(InputController* inputController)
 {
 	input = inputController;
+}
+
+void GameWindow_SetNickname(NicknameUI* nicknameUI)
+{
+	nickname = nicknameUI;
+	GameWindow_Invalidate();
 }
 
 void GameWindow_EnterBattle(const BattleInit& message, uint32_t myPlayerId)

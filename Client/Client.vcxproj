@@ -149,6 +149,7 @@
     <ClCompile Include="PartyUI.cpp" />
     <ClCompile Include="InputController.cpp" />
     <ClCompile Include="ChatUI.cpp" />
+    <ClCompile Include="NicknameUI.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ClientState.h" />
@@ -174,6 +175,7 @@
     <ClInclude Include="PartyUI.h" />
     <ClInclude Include="InputController.h" />
     <ClInclude Include="ChatUI.h" />
+    <ClInclude Include="NicknameUI.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\Resource.rc" />
