@@ -46,6 +46,19 @@ struct StructureStateInfo {
 	uint32_t maxHp = 0;
 };
 
+// 방어타워 공격
+struct TowerShotInfo {
+	uint8_t kind = 0;			// 0: 대포알, 1: 박격포탄
+	uint32_t x = 0;
+	uint32_t y = 0;
+	uint16_t remainingMs = 0;	// 남은 비행 시간
+};
+
+struct InfernoBeamInfo {
+	uint32_t towerId = 0;		// 공격하는 인페르노의 structureId
+	uint32_t targetUnitId = 0;	// 맞고 있는 병력
+};
+
 // 접속 및 맵 참가 관련 구조체	========================================================
 
 struct Welcome {
@@ -150,6 +163,10 @@ struct BattleState {
 	vector<StructureStateInfo> structures;
 	uint16_t arrowCount = 0;
 	std::vector<ArrowStateInfo> arrows;
+	uint16_t shotCount = 0;
+	vector<TowerShotInfo> shots;
+	uint16_t beamCount = 0;
+	vector<InfernoBeamInfo> beams;
 };
 
 struct BattleProgress {

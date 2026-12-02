@@ -22,6 +22,7 @@ bool BattleInstance::Initialize(const MapData& mapData, const std::vector<Player
     players_.clear();
     ClearUnits();
     arrows_.clear();
+    towerShots_.clear();
     towers_.clear();
     vote_ = AbortVote{};
     //result_ = BattleResult{};
@@ -44,6 +45,9 @@ bool BattleInstance::Initialize(const MapData& mapData, const std::vector<Player
     for (Tower& t : towers_) {
         t.hp = t.maxHp;
         t.destroyed = false;
+        t.cooldownMs = 0;
+        t.targetUnitId = -1;
+        if (t.atkPercent == 0) { t.atkPercent = 100; }
     }
 
     townHall_ = mapData.townHall;
@@ -417,6 +421,7 @@ void BattleInstance::Update(uint32_t dtMs)
         unit.x = static_cast<int>(std::lround(entry.preciseX));
         unit.y = static_cast<int>(std::lround(entry.preciseY));
     }
+    UpdateTowerAttacks(dtMs);
     remainingMs_ -= dtMs;
     ++tick_;
     CheckResult();
@@ -483,6 +488,47 @@ BattleState BattleInstance::BuildBattleState() const
     }
 
     message.arrowCount = static_cast<uint16_t>(message.arrows.size());
+    // 날아가는 중인 대포알과 박격포탄
+    constexpr double kMortarFlightTotalMs = 2000.0;
+
+    for (const TowerShot& shot : towerShots_) {
+        double x = shot.x;
+        double y = shot.y;
+
+        if (shot.mortar) {
+            double progress = 1.0 - static_cast<double>(shot.remainingMs) / kMortarFlightTotalMs;
+            if (progress < 0.0) progress = 0.0;
+            if (progress > 1.0) progress = 1.0;
+            x = shot.x + (shot.targetX - shot.x) * progress;
+            y = shot.y + (shot.targetY - shot.y) * progress;
+        }
+
+        if (x < 0.0 || y < 0.0) continue;
+
+        TowerShotInfo info;
+        info.kind = shot.mortar ? 1 : 0;
+        info.x = static_cast<uint32_t>(std::lround(x));
+        info.y = static_cast<uint32_t>(std::lround(y));
+        info.remainingMs = static_cast<uint16_t>(shot.remainingMs > UINT16_MAX ? UINT16_MAX : shot.remainingMs);
+        message.shots.push_back(info);
+    }
+
+    message.shotCount = static_cast<uint16_t>(message.shots.size());
+
+    // 인페르노가 붙잡고 있는 병력
+    for (const Tower& tower : towers_) {
+        if (tower.type != static_cast<uint8_t>(StructureKind::Inferno) ||
+            tower.destroyed || tower.targetUnitId < 0) {
+            continue;
+        }
+
+        InfernoBeamInfo beam;
+        beam.towerId = tower.id;
+        beam.targetUnitId = static_cast<uint32_t>(tower.targetUnitId);
+        message.beams.push_back(beam);
+    }
+
+    message.beamCount = static_cast<uint16_t>(message.beams.size());
 
     return message;
 }
@@ -609,6 +655,240 @@ void BattleInstance::UpdateArrows(double dtSeconds)
     }
 }
 
+// 방어타워 공격
+
+namespace {
+    constexpr double kUnitCenterX = 31 / 2;     // 병력 중심 보정 (tileWidth / 2)
+    constexpr double kUnitCenterY = 22 / 2;     // (tileHeight / 2)
+    constexpr double kTowerCenter = 32.0;       // 타워 중심 보정
+
+    constexpr double   kCannonRange = 100.0;
+    constexpr uint32_t kCannonCooldownMs = 3000;    // 15틱
+    constexpr double   kCannonShotSpeed = 35.0;     // 틱당 7 -> 초당 35
+    constexpr uint32_t kCannonShotLifeMs = 12000;   // 60틱
+    constexpr int      kCannonDamage = 50;
+    constexpr double   kCannonHitDistance = 10.0;
+
+    constexpr double   kMortarMinRange = 60.0;
+    constexpr uint32_t kMortarCooldownMs = 6000;    // 30틱
+    constexpr uint32_t kMortarFlightMs = 2000;      
+    constexpr double   kMortarSplashRadius = 30.0;
+    constexpr int      kMortarDamage = 80;
+
+    constexpr double   kInfernoRange = 50.0;
+    constexpr uint32_t kInfernoIntervalMs = 400;    // 공격 후 1틱 쉬고 다음 틱에 공격
+    constexpr double   kInfernoDamageRatio = 0.1;   // 대상 최대 체력의 10%
+
+    // 기본 피해에 타워의 공격력 배율(%)을 적용
+    int ScaledDamage(int base, uint32_t atkPercent)
+    {
+        const int v = static_cast<int>(static_cast<long long>(base) * atkPercent / 100);
+        return v < 1 ? 1 : v;
+    }
+
+    // 박격포 사거리
+    double MortarRange(MapDataId mapId)
+    {
+        return mapId >= 3 ? 500.0 : 200.0;
+    }
+}
+
+void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
+{
+    auto unitCenterX = [](const BattleUnit& e) { return e.preciseX + kUnitCenterX; };
+    auto unitCenterY = [](const BattleUnit& e) { return e.preciseY + kUnitCenterY; };
+
+    auto findEntry = [this](int id) -> BattleUnit* {
+        for (BattleUnit& e : units) {
+            if (e.unit.GetId() == id) return &e;
+        }
+        return nullptr;
+        };
+
+    // 날아가는 중인 포탄 갱신
+    for (auto shot = towerShots_.begin(); shot != towerShots_.end();) {
+        bool done = false;
+
+        if (shot->mortar) {
+            if (dtMs >= shot->remainingMs) {
+                for (BattleUnit& e : units) {
+                    if (e.unit.IsDead()) continue;
+                    const double dx = unitCenterX(e) - shot->targetX;
+                    const double dy = unitCenterY(e) - shot->targetY;
+                    if (std::hypot(dx, dy) <= kMortarSplashRadius) {
+                        e.unit.TakeDamage(shot->damage);
+                    }
+                }
+                done = true;
+            }
+            else {
+                shot->remainingMs -= dtMs;
+            }
+        }
+        else {
+            // 대포알은 대상을 따라가며, 대상이 사라지면 없어짐
+            BattleUnit* target = findEntry(shot->targetUnitId);
+
+            if (!target || target->unit.IsDead()) {
+                done = true;
+            }
+            else {
+                const double dx = unitCenterX(*target) - shot->x;
+                const double dy = unitCenterY(*target) - shot->y;
+                const double dist = std::hypot(dx, dy);
+                const double step = kCannonShotSpeed * (static_cast<double>(dtMs) / 1000.0);
+
+                if (dist <= kCannonHitDistance || dist <= step) {
+                    target->unit.TakeDamage(shot->damage);
+                    done = true;
+                }
+                else {
+                    shot->x += dx / dist * step;
+                    shot->y += dy / dist * step;
+
+                    if (dtMs >= shot->remainingMs) {
+                        target->unit.TakeDamage(shot->damage);   // 수명이 다하면 명중 처리
+                        done = true;
+                    }
+                    else {
+                        shot->remainingMs -= dtMs;
+                    }
+                }
+            }
+        }
+
+        shot = done ? towerShots_.erase(shot) : shot + 1;
+    }
+
+    // 타워별 새 공격 처리
+    for (Tower& tower : towers_) {
+        if (tower.destroyed || tower.hp == 0) continue;
+
+        const double towerX = static_cast<double>(tower.pos.x);
+        const double towerY = static_cast<double>(tower.pos.y);
+
+        if (tower.cooldownMs > 0) {
+            tower.cooldownMs = dtMs >= tower.cooldownMs ? 0 : tower.cooldownMs - dtMs;
+        }
+
+        const StructureKind kind = static_cast<StructureKind>(tower.type);
+
+        if (kind == StructureKind::Cannon) {
+            if (tower.cooldownMs > 0) continue;
+
+            // 사거리 안에서 가장 가까운 병력
+            BattleUnit* best = nullptr;
+            double bestDist = kCannonRange;
+
+            for (BattleUnit& e : units) {
+                if (e.unit.IsDead()) continue;
+                const double dx = unitCenterX(e) - (towerX + 31);
+                const double dy = unitCenterY(e) - (towerY + 31);
+                const double dist = std::hypot(dx, dy);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = &e;
+                }
+            }
+
+            if (best) {
+                TowerShot shot;
+                shot.mortar = false;
+                shot.x = towerX + kTowerCenter;
+                shot.y = towerY + kTowerCenter;
+                shot.targetUnitId = best->unit.GetId();
+                shot.remainingMs = kCannonShotLifeMs;
+                shot.damage = ScaledDamage(kCannonDamage, tower.atkPercent);
+                towerShots_.push_back(shot);
+                tower.cooldownMs = kCannonCooldownMs;
+            }
+        }
+        else if (kind == StructureKind::Mortar) {
+            if (tower.cooldownMs > 0) continue;
+
+            // 최소 사거리 밖, 최대 사거리 안에서 가장 먼 병력
+            const double range = MortarRange(mapDataId_);
+            const double cx = towerX + 31 / 2.0;
+            const double cy = towerY + 22 / 2.0;
+            BattleUnit* best = nullptr;
+            double bestDist = -1.0;
+
+            for (BattleUnit& e : units) {
+                if (e.unit.IsDead()) continue;
+                const double dist = std::hypot(unitCenterX(e) - cx, unitCenterY(e) - cy);
+                if (dist > kMortarMinRange && dist > bestDist && dist <= range) {
+                    bestDist = dist;
+                    best = &e;
+                }
+            }
+
+            if (best) {
+                TowerShot shot;
+                shot.mortar = true;
+                shot.x = cx;
+                shot.y = cy;
+                shot.targetX = unitCenterX(*best);
+                shot.targetY = unitCenterY(*best);
+                shot.remainingMs = kMortarFlightMs;
+                shot.damage = ScaledDamage(kMortarDamage, tower.atkPercent);
+                towerShots_.push_back(shot);
+                tower.cooldownMs = kMortarCooldownMs;
+            }
+        }
+        else if (kind == StructureKind::Inferno) {
+            const double sx = towerX + kTowerCenter;
+            const double sy = towerY + kTowerCenter;
+
+            // 이미 붙잡은 병력이 사거리 안에 있으면 유지, 아니면 새로 찾음
+            BattleUnit* target = findEntry(tower.targetUnitId);
+
+            if (target && !target->unit.IsDead() &&
+                std::hypot(unitCenterX(*target) - sx, unitCenterY(*target) - sy) < kInfernoRange) {
+                // 유지
+            }
+            else {
+                target = nullptr;
+                tower.targetUnitId = -1;
+                double bestDist = kInfernoRange;
+
+                for (BattleUnit& e : units) {
+                    if (e.unit.IsDead()) continue;
+
+                    // 다른 인페르노가 이미 붙잡은 병력은 건너뜀
+                    bool taken = false;
+                    for (const Tower& other : towers_) {
+                        if (&other != &tower && !other.destroyed &&
+                            other.type == tower.type && other.targetUnitId == e.unit.GetId()) {
+                            taken = true;
+                            break;
+                        }
+                    }
+                    if (taken) continue;
+
+                    const double dist = std::hypot(unitCenterX(e) - sx, unitCenterY(e) - sy);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        target = &e;
+                    }
+                }
+
+                if (target) tower.targetUnitId = target->unit.GetId();
+            }
+
+            if (target && tower.cooldownMs == 0) {
+                int damage = static_cast<int>(target->unit.GetMaxHp() * kInfernoDamageRatio);
+                if (damage < 1) damage = 1;
+                damage = ScaledDamage(damage, tower.atkPercent);
+                target->unit.TakeDamage(damage);
+                tower.cooldownMs = kInfernoIntervalMs;
+            }
+        }
+    }
+
+    // 죽은 병력 정리
+    RemoveDeadEntities();
+}
+
 // 중단 투표 ==============================================================================
 
 namespace {
@@ -694,4 +974,25 @@ AbortVoteResult BattleInstance::BuildAbortVoteResult(VoteOutcome outcome) const
     message.stopVotes = static_cast<uint8_t>(vote_.stopVotes.size());
     message.totalVoters = static_cast<uint8_t>(vote_.voters.size());
     return message;
+}
+
+bool BattleInstance::OnVoterLeft(PlayerId leaverId)
+{
+    if (!vote_.active) return false;
+
+    // 나간 사람은 투표 명단과 이미 낸 표에서 모두 뺌. 남은 시간은 그대로 둠
+    auto eraseFrom = [leaverId](std::vector<PlayerId>& ids) {
+        ids.erase(std::remove(ids.begin(), ids.end(), leaverId), ids.end());
+        };
+    eraseFrom(vote_.voters);
+    eraseFrom(vote_.stopVotes);
+    eraseFrom(vote_.continueVotes);
+    vote_.leaverId = leaverId;
+
+    // 투표할 사람이 남지 않았으면 투표를 끝냄
+    if (vote_.voters.empty()) {
+        CancelVote();
+        return false;
+    }
+    return true;
 }

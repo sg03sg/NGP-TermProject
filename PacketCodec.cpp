@@ -6,70 +6,70 @@ using namespace std;
 
 namespace {
 
-using Packet = PacketCodec::Packet;
+    using Packet = PacketCodec::Packet;
 
-// 기본 자료형 기록 ========================================================
+    // 기본 자료형 기록 ========================================================
 
-void Write(Packet& out, uint8_t value)
-{
-    out.push_back(value);
-}
-
-void Write(Packet& out, uint16_t value)
-{
-    out.push_back(static_cast<uint8_t>(value >> 8));
-    out.push_back(static_cast<uint8_t>(value));
-}
-
-void Write(Packet& out, uint32_t value)
-{
-    out.push_back(static_cast<uint8_t>(value >> 24));
-    out.push_back(static_cast<uint8_t>(value >> 16));
-    out.push_back(static_cast<uint8_t>(value >> 8));
-    out.push_back(static_cast<uint8_t>(value));
-}
-
-// 여러 정수 필드를 적힌 순서대로 기록한다.
-template <typename... Fields>
-void WriteFields(Packet& out, const Fields&... fields)
-{
-    (Write(out, fields), ...);
-}
-
-// [문자열 길이 2바이트][문자열 바이트]
-// 길이가 2바이트에 들어가지 않으면 false를 반환한다.
-bool WriteString(Packet& out, const string& text)
-{
-    if (text.size() > UINT16_MAX) {
-        return false;
+    void Write(Packet& out, uint8_t value)
+    {
+        out.push_back(value);
     }
 
-    Write(out, static_cast<uint16_t>(text.size()));
-    out.insert(out.end(), text.begin(), text.end());
-    return true;
-}
-
-// 모든 메시지가 공통으로 사용하는 패킷 조립 =====================================================
-
-Packet BuildPacket(MessageType type, uint32_t requestId, const Packet& payload)
-{
-    if (payload.size() > UINT32_MAX - PACKET_HEADER_SIZE) {
-        return {};
+    void Write(Packet& out, uint16_t value)
+    {
+        out.push_back(static_cast<uint8_t>(value >> 8));
+        out.push_back(static_cast<uint8_t>(value));
     }
 
-    const uint32_t totalLength =
-        PACKET_HEADER_SIZE + static_cast<uint32_t>(payload.size());
+    void Write(Packet& out, uint32_t value)
+    {
+        out.push_back(static_cast<uint8_t>(value >> 24));
+        out.push_back(static_cast<uint8_t>(value >> 16));
+        out.push_back(static_cast<uint8_t>(value >> 8));
+        out.push_back(static_cast<uint8_t>(value));
+    }
 
-    Packet packet;
-    packet.reserve(totalLength);
+    // 여러 정수 필드를 적힌 순서대로 기록한다.
+    template <typename... Fields>
+    void WriteFields(Packet& out, const Fields&... fields)
+    {
+        (Write(out, fields), ...);
+    }
 
-    Write(packet, totalLength);                   // 4바이트
-    Write(packet, static_cast<uint16_t>(type));   // 2바이트
-    Write(packet, requestId);                     // 4바이트
+    // [문자열 길이 2바이트][문자열 바이트]
+    // 길이가 2바이트에 들어가지 않으면 false를 반환한다.
+    bool WriteString(Packet& out, const string& text)
+    {
+        if (text.size() > UINT16_MAX) {
+            return false;
+        }
 
-    packet.insert(packet.end(), payload.begin(), payload.end());
-    return packet;
-}
+        Write(out, static_cast<uint16_t>(text.size()));
+        out.insert(out.end(), text.begin(), text.end());
+        return true;
+    }
+
+    // 모든 메시지가 공통으로 사용하는 패킷 조립 =====================================================
+
+    Packet BuildPacket(MessageType type, uint32_t requestId, const Packet& payload)
+    {
+        if (payload.size() > UINT32_MAX - PACKET_HEADER_SIZE) {
+            return {};
+        }
+
+        const uint32_t totalLength =
+            PACKET_HEADER_SIZE + static_cast<uint32_t>(payload.size());
+
+        Packet packet;
+        packet.reserve(totalLength);
+
+        Write(packet, totalLength);                   // 4바이트
+        Write(packet, static_cast<uint16_t>(type));   // 2바이트
+        Write(packet, requestId);                     // 4바이트
+
+        packet.insert(packet.end(), payload.begin(), payload.end());
+        return packet;
+    }
 
 } // namespace 끝
 
@@ -194,7 +194,7 @@ Packet PacketCodec::Encode(const BattleInit& message, uint32_t requestId)
     Write(payload, static_cast<uint16_t>(message.structures.size()));
     for (const auto& structure : message.structures) {
         WriteFields(payload, structure.structureId, structure.type,
-                    structure.x, structure.y, structure.hp, structure.maxHp);
+            structure.x, structure.y, structure.hp, structure.maxHp);
     }
 
     return BuildPacket(MessageType::BATTLE_INIT, requestId, payload);
@@ -212,7 +212,7 @@ Packet PacketCodec::Encode(const UnitCreated& message, uint32_t requestId)
 {
     Packet payload;
     WriteFields(payload, message.unitId, message.ownerId, message.unitType,
-                message.x, message.y, message.hp, message.maxHp);
+        message.x, message.y, message.hp, message.maxHp);
 
     return BuildPacket(MessageType::UNIT_CREATED, requestId, payload);
 }
@@ -239,7 +239,9 @@ Packet PacketCodec::Encode(const BattleState& message, uint32_t requestId)
 {
     if (message.units.size() > UINT16_MAX ||
         message.structures.size() > UINT16_MAX ||
-        message.arrows.size() > UINT16_MAX) {
+        message.arrows.size() > UINT16_MAX ||
+        message.shots.size() > UINT16_MAX ||
+        message.beams.size() > UINT16_MAX) {
         return {};
     }
 
@@ -249,7 +251,7 @@ Packet PacketCodec::Encode(const BattleState& message, uint32_t requestId)
     Write(payload, static_cast<uint16_t>(message.units.size()));
     for (const auto& unit : message.units) {
         WriteFields(payload, unit.unitId, unit.ownerId, unit.unitType,
-                    unit.x, unit.y, unit.hp, unit.maxHp, unit.action);
+            unit.x, unit.y, unit.hp, unit.maxHp, unit.action);
     }
 
     Write(payload, static_cast<uint16_t>(message.structures.size()));
@@ -262,6 +264,16 @@ Packet PacketCodec::Encode(const BattleState& message, uint32_t requestId)
         WriteFields(payload, arrow.x, arrow.y);
     }
 
+    Write(payload, static_cast<uint16_t>(message.shots.size()));
+    for (const auto& shot : message.shots) {
+        WriteFields(payload, shot.kind, shot.x, shot.y, shot.remainingMs);
+    }
+
+    Write(payload, static_cast<uint16_t>(message.beams.size()));
+    for (const auto& beam : message.beams) {
+        WriteFields(payload, beam.towerId, beam.targetUnitId);
+    }
+
     return BuildPacket(MessageType::BATTLE_STATE, requestId, payload);
 }
 
@@ -269,7 +281,7 @@ Packet PacketCodec::Encode(const BattleProgress& message, uint32_t requestId)
 {
     Packet payload;
     WriteFields(payload, message.partyId, message.remainingSeconds,
-                message.destructionPercent, message.stars);
+        message.destructionPercent, message.stars);
 
     return BuildPacket(MessageType::BATTLE_PROGRESS, requestId, payload);
 }
@@ -278,8 +290,8 @@ Packet PacketCodec::Encode(const BattleResult& message, uint32_t requestId)
 {
     Packet payload;
     WriteFields(payload, message.partyId, message.reason,
-                message.destructionPercent, message.stars,
-                message.returnSeconds);
+        message.destructionPercent, message.stars,
+        message.returnSeconds);
 
     return BuildPacket(MessageType::BATTLE_RESULT, requestId, payload);
 }
@@ -431,6 +443,16 @@ namespace {
         return reader.ReadFields(arrow.x, arrow.y);
     }
 
+    bool ReadRecord(PacketReader& reader, TowerShotInfo& shot)
+    {
+        return reader.ReadFields(shot.kind, shot.x, shot.y, shot.remainingMs);
+    }
+
+    bool ReadRecord(PacketReader& reader, InfernoBeamInfo& beam)
+    {
+        return reader.ReadFields(beam.towerId, beam.targetUnitId);
+    }
+
     // [요소 개수][각 요소의 데이터]
     template <typename Count, typename Item>
     bool ReadList(PacketReader& reader, Count& count, vector<Item>& items)
@@ -544,7 +566,9 @@ namespace {
         return reader.ReadFields(message.partyId, message.serverTick)
             && ReadList(reader, message.unitCount, message.units)
             && ReadList(reader, message.structureCount, message.structures)
-            && ReadList(reader, message.arrowCount, message.arrows);
+            && ReadList(reader, message.arrowCount, message.arrows)
+            && ReadList(reader, message.shotCount, message.shots)
+            && ReadList(reader, message.beamCount, message.beams);
     }
 
     bool Deserialize(PacketReader& reader, BattleProgress& message)

@@ -1,5 +1,6 @@
 ﻿#include "GameServer.h"
 #include "ClientSession.h"
+#include <mstcpip.h>
 #include <iostream>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -87,6 +88,17 @@ void GameServer::AcceptLoop() {
 
         BOOL noDelay = TRUE;   // 작은 패킷 지연 방지 (Nagle off)
         setsockopt(clientSock, IPPROTO_TCP, TCP_NODELAY, (const char*)&noDelay, sizeof(noDelay));
+
+        // 전원 차단이나 랜선 단절은 연결 종료 신호가 오지 않음. 기본 설정은 2시간 뒤에야 감지하므로,
+        // 유휴 10초 뒤부터 1초 간격으로 확인해 끊긴 접속자가 파티 명단에 오래 남지 않게 함.
+        tcp_keepalive keepAlive{};
+        keepAlive.onoff = 1;
+        keepAlive.keepalivetime = 10000;       // 밀리초
+        keepAlive.keepaliveinterval = 1000;    // 밀리초
+        DWORD returnedBytes = 0;
+        if (WSAIoctl(clientSock, SIO_KEEPALIVE_VALS, &keepAlive, sizeof(keepAlive), nullptr, 0, &returnedBytes, nullptr, nullptr) == SOCKET_ERROR) {
+            std::cerr << "[GameServer] keepalive 설정 실패: " << WSAGetLastError() << std::endl;   // 치명적이지 않으므로 계속 진행
+        }
 
         std::cout << "[GameServer] 새 클라이언트 접속 수락. Socket: " << clientSock << std::endl;
         session_manager_.AddSession(clientSock, this);
