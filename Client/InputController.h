@@ -28,6 +28,8 @@ private:
     void OnPartyClick(const POINT& point);    // 파티 대기창에서 시작·나가기 버튼 위 클릭이면 해당 요청
     void OnBattleClick(const POINT& point);   // 전투 화면에서 병종 UI 클릭과 전장 클릭을 구분
     bool BuildSpawnRequest(UnitType type, const POINT& pos, PacketCodec::Packet& packet);   // 클릭한 좌표로 소환 요청 생성
+    void OnShopClick(const POINT& point);
+
 
     LobbyScreen& lobby_;
     ChatUI&      chat_;

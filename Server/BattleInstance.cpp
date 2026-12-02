@@ -63,7 +63,7 @@ bool BattleInstance::Initialize(const MapData& mapData, const std::vector<Player
 }
 
 Result BattleInstance::TrySpawnUnit(
-    PlayerId pid, UnitType t, Position pos)
+    PlayerId pid, UnitType t, Position pos, const UnitUpgrades& upgrades)
 {
     Result result;
 
@@ -106,8 +106,10 @@ Result BattleInstance::TrySpawnUnit(
         return result;
     }
 
-    // 6. 서버가 병종의 기본 능력치와 마나 비용을 결정한다.
-    const UnitStats& stats = GetUnitStats(t);
+    // 6. 병종의 기본 능력치에 서버가 승인한 강화 레벨을 적용한다.
+    UnitStats stats = GetUnitStats(t);
+    stats.atk += upgrades.attackLevel;
+    stats.speed += upgrades.moveSpeedLevel;
 
     int manaCost = 5;
 
@@ -127,6 +129,7 @@ Result BattleInstance::TrySpawnUnit(
         pid,
         Unit(unitId, t, pos.x, pos.y, stats)
     };
+    entry.attackIntervalMs -= 200 * upgrades.attackSpeedLevel;
 
     // 기존 병종별 정렬과 같은 병종 내 소환 순서를 유지한다.
     auto position = units.begin();
@@ -393,8 +396,7 @@ void BattleInstance::Update(uint32_t dtMs)
                 DamageStructure(targetIndex, damage);
             }
 
-            // 기존 코드는 200ms 갱신을 10번 쉬고 다음 갱신에 다시 공격한다.
-            unit.attackCooldown = 2200;
+            unit.attackCooldown = entry.attackIntervalMs;
             continue;
         }
 

@@ -31,7 +31,7 @@ public:
 
     bool IsActive() const;                                // 로비·파티 대기창을 보여줄 단계인지
     const ClientState& State() const { return state_; }
-
+    void OnReturnLobby();
 private:
     std::vector<LobbyMapInfo> MapList() const;
     void Invalidate() const;

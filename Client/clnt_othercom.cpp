@@ -284,6 +284,34 @@ static void HandlePacket(const PacketCodec::Packet& packet, LocalPlayer& player)
 		break;
 	}
 
+	case MessageType::SHOP_STATE: {
+		ShopState shop{};
+		if (!PacketCodec::Decode(packet, shop)) {
+			printf("[오류] SHOP_STATE 해석 실패\n");
+			return;
+		}
+
+		GameWindow_ApplyShopState(shop);
+		break;
+	}
+
+	case MessageType::RETURN_LOBBY: {
+		ReturnLobby reply{};
+		if (!PacketCodec::Decode(packet, reply)) {
+			printf("[오류] RETURN_LOBBY 해석 실패\n");
+			return;
+		}
+
+		if (!lobby || lobby->State().Screen() != ScreenState::Result ||
+			reply.partyId != lobby->State().Battle().partyId) {
+			return;
+		}
+
+		lobby->OnReturnLobby();
+		GameWindow_ReturnToLobby();
+		break;
+	}
+
 	default:
 		printf("[수신] 처리하지 않는 메시지 종류 %u (%zu바이트)\n", type, packet.size());
 		break;

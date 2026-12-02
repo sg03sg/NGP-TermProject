@@ -1,5 +1,6 @@
 ﻿#include "LobbyScreen.h"
 #include "LobbyUiCommon.h"
+#include "../RendererGlobals.h"
 #include "../Protocol.h"
 #include <cstdio>
 
@@ -72,7 +73,14 @@ bool LobbyScreen::HandlePacketImpl(const PacketCodec::Packet& packet)
             printf("[오류] PARTY_STATE 해석 실패\n");
             return true;
         }
+        const ScreenState previousScreen = state_.Screen();
         state_.ApplyPartyState(party);
+
+        if (previousScreen == ScreenState::Lobby &&
+            state_.Screen() == ScreenState::PartyWaiting &&
+            gameState == STATE_SHOP) {
+            gameState = STATE_MENU;
+        }
         mapUI_.OnJoined();
         printf("[수신] PARTY_STATE: 파티 %u, 스테이지 %u, 방장 %u, 참가자 %u명\n", party.partyId, party.mapId, party.leaderId, (unsigned)party.members.size());
         return true;
@@ -259,4 +267,11 @@ void LobbyScreen::Paint(HWND hWnd, HDC hdc)
     SelectObject(memDC, oldBitmap);
     DeleteObject(backBuffer);
     DeleteDC(memDC);
+}
+
+void LobbyScreen::OnReturnLobby()
+{
+    state_.Clear();
+    partyUI_.Reset();
+    mapUI_.Reset();
 }

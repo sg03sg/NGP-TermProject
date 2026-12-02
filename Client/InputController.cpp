@@ -63,6 +63,11 @@ void InputController::OnLButtonDown(int x, int y)
 
     const POINT point = { x, y };
 
+    if (gameState == STATE_SHOP) {
+        OnShopClick(point);
+        return;
+    }
+
     switch (lobby_.State().Screen()) {
     case ScreenState::Lobby:
         OnLobbyClick(point);
@@ -72,6 +77,9 @@ void InputController::OnLButtonDown(int x, int y)
         break;
     case ScreenState::Battle:
         OnBattleClick(point);
+        break;
+    case ScreenState::Result:
+        lobby_.OnLeaveClicked();
         break;
     default:
         break;
@@ -127,8 +135,15 @@ void InputController::PaintOverlay(HDC hdc)
 
 void InputController::OnLobbyClick(const POINT& point)
 {
+
     // 문이 그려지는 메뉴 화면에서만 맵 선택
     if (gameState != STATE_MENU) return;
+
+    if (PtInRect(&shopButton, point)) {
+        gameState = STATE_SHOP;
+        GameWindow_Invalidate();
+        return;
+    }
 
     for (int i = 0; i < DOOR_COUNT; ++i) {
         if (PtInRect(&doorRects[i], point)) {
@@ -136,10 +151,16 @@ void InputController::OnLobbyClick(const POINT& point)
             return;
         }
     }
+
 }
 
 void InputController::OnPartyClick(const POINT& point)
 {
+    if (PtInRect(&shopButton, point)) {
+        gameState = STATE_SHOP;
+        GameWindow_Invalidate();
+        return;
+    }
     // 채팅 아이콘은 채팅창을 열고 닫음
     const RECT chatIcon = chat_.ToggleButtonRect();
     if (PtInRect(&chatIcon, point)) {
@@ -202,6 +223,39 @@ void InputController::OnBattleClick(const POINT& point)
     PacketCodec::Packet packet;
     if (BuildSpawnRequest(selectedType_, point, packet) && send_(packet))
         printf("[송신] SPAWN_REQUEST type=%d position=(%ld, %ld)\n", static_cast<int>(selectedType_), point.x, point.y);
+}
+
+void InputController::OnShopClick(const POINT& point)
+{
+    if (PtInRect(&shopExitButton, point)) {
+        gameState = STATE_MENU;
+        GameWindow_Invalidate();
+        return;
+    }
+
+    ShopAction action;
+    const RECT resetButton = ShopResetButtonRect();
+    if (PtInRect(&resetButton, point)) {
+        action = ShopAction::Reset;
+    }
+    else if (PtInRect(&btnAtk, point)) {
+        action = ShopAction::UpgradeAttack;
+    }
+    else if (PtInRect(&btnSpeed, point)) {
+        action = ShopAction::UpgradeMoveSpeed;
+    }
+    else if (PtInRect(&btnRate, point)) {
+        action = ShopAction::UpgradeAttackSpeed;
+    }
+    else {
+        return;
+    }
+
+    ShopRequest request{};
+    request.action = static_cast<uint8_t>(action);
+    if (!send_(PacketCodec::Encode(request, nextRequestId_()))) {
+        printf("[오류] SHOP_REQUEST 전송 실패\n");
+    }
 }
 
 bool InputController::BuildSpawnRequest(UnitType type, const POINT& pos, PacketCodec::Packet& packet)

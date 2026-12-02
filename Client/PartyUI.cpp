@@ -215,7 +215,11 @@ bool PartyUI::OnStartClicked()
 
 bool PartyUI::OnLeaveClicked()
 {
-    if (state_.Screen() != ScreenState::PartyWaiting || !state_.InParty()) return false;
+    const ScreenState screen = state_.Screen();
+    if ((screen != ScreenState::PartyWaiting && screen != ScreenState::Result) ||
+        !state_.InParty()) {
+        return false;
+    }
     if (pendingLeaveId_ != 0) return false;   // 이전 퇴장 요청의 응답을 기다리는 중
 
     LeaveParty request;

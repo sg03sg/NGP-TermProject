@@ -19,6 +19,7 @@ private:
     std::map<PlayerId, int>         playerToSession_;
     std::map<PlayerId, std::string> players_;   // playerId -> 닉네임
     PlayerId                        nextPlayerId_ = 1;
+    std::map<PlayerId, ShopState>   shopByPlayer_;
 
     PartyCommandHandler             partyHandler_;   // 장현우: 로비·파티
 
@@ -42,6 +43,9 @@ private:
 
     // 채팅
     void HandleChatSend(const Command& cmd);
+
+    // 상점
+    void HandleShopRequest(const Command& cmd);
 
     // 전투
     void HandleSpawn(const Command& cmd);

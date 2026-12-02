@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <array>
 
 using namespace std;
 
@@ -141,6 +142,36 @@ struct UnitCreated {
 struct ManaState {
 	uint16_t mana = 0;
 	uint16_t maxMana = 0;
+};
+
+enum class ShopAction : uint8_t {
+    UpgradeAttack = 1,
+    UpgradeMoveSpeed = 2,
+    UpgradeAttackSpeed = 3,
+    Reset = 4
+};
+
+enum class ShopError : uint16_t {
+    InvalidAction = 1,
+    NotAvailable = 2,
+    MaxLevel = 3,
+    NotEnoughStars = 4
+};
+
+struct ShopRequest {
+    uint8_t action = 0;
+};
+
+struct UnitUpgrades {
+    uint8_t attackLevel = 0;
+    uint8_t moveSpeedLevel = 0;
+    uint8_t attackSpeedLevel = 0;
+};
+
+struct ShopState {
+    uint16_t stars = 0;
+    UnitUpgrades upgrades{};
+    std::array<uint8_t, 3> bestStars{};
 };
 
 struct RequestRejected {

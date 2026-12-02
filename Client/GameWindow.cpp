@@ -537,11 +537,38 @@ void GameWindow_ApplyBattleProgress(const BattleProgress& progress)
 	GameWindow_Invalidate();
 }
 
+void GameWindow_ApplyShopState(const ShopState& shop)
+{
+	starCount = shop.stars;
+	unitAtk = shop.upgrades.attackLevel;
+	unitSpeed = shop.upgrades.moveSpeedLevel;
+	unitRate = shop.upgrades.attackSpeedLevel;
+
+	for (std::size_t i = 0; i < shop.bestStars.size(); ++i) {
+		earn_star[i] = shop.bestStars[i];
+	}
+
+	GameWindow_Invalidate();
+}
+
 void GameWindow_ApplyBattleResult(const BattleResult& result)
 {
-	victory = (result.reason == 1); // reason == 1 -> 별 3개 달성, reason == 2 -> 시간 만료 
+	victory = (result.reason == 1);
 	gameEnd = TRUE;
 	gameState = STATE_END;
+	GameWindow_Invalidate();
+}
+
+void GameWindow_ReturnToLobby()
+{
+	gameBattle.ClearUnits();
+	ApplyArrowPositions({});
+	cannonShotCount = 0;
+	infernoEffectCount = 0;
+
+	victory = FALSE;
+	gameEnd = FALSE;
+	gameState = STATE_MENU;
 
 	GameWindow_Invalidate();
 }
