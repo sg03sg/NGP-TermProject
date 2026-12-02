@@ -63,6 +63,7 @@ struct Tower {                  // towers_ : 적 방어타워 사본
     uint8_t  type = static_cast<uint8_t>(StructureKind::Cannon);   // StructureKind 값
     uint32_t cooldownMs = 0;    // 다음 공격까지 남은 시간
     int      targetUnitId = -1; // 인페르노가 붙잡고 있는 병력 ID
+    uint32_t atkPercent = 100;  // 공격력 배율(%). 인원별 맵 데이터가 정함
 };
 
 struct Structure {              // townHall_ : 핵심 구조물
@@ -115,6 +116,7 @@ struct TowerShot {
     double   targetY = 0.0;
     int      targetUnitId = -1; // 대포: 따라가는 병력
     uint32_t remainingMs = 0;   // 남은 비행 시간
+    int      damage = 0;        // 발사한 타워의 공격력이 반영된 피해
 };
 
 

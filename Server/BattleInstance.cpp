@@ -46,6 +46,7 @@ bool BattleInstance::Initialize(const MapData& mapData, const std::vector<Player
         t.destroyed = false;
         t.cooldownMs = 0;
         t.targetUnitId = -1;
+        if (t.atkPercent == 0) { t.atkPercent = 100; }
     }
 
     townHall_ = mapData.townHall;
@@ -620,6 +621,13 @@ namespace {
     constexpr uint32_t kInfernoIntervalMs = 400;    // 공격 후 1틱 쉬고 다음 틱에 공격
     constexpr double   kInfernoDamageRatio = 0.1;   // 대상 최대 체력의 10%
 
+    // 기본 피해에 타워의 공격력 배율(%)을 적용
+    int ScaledDamage(int base, uint32_t atkPercent)
+    {
+        const int v = static_cast<int>(static_cast<long long>(base) * atkPercent / 100);
+        return v < 1 ? 1 : v;
+    }
+
     // 박격포 사거리
     double MortarRange(MapDataId mapId)
     {
@@ -650,7 +658,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
                     const double dx = unitCenterX(e) - shot->targetX;
                     const double dy = unitCenterY(e) - shot->targetY;
                     if (std::hypot(dx, dy) <= kMortarSplashRadius) {
-                        e.unit.TakeDamage(kMortarDamage);
+                        e.unit.TakeDamage(shot->damage);
                     }
                 }
                 done = true;
@@ -673,7 +681,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
                 const double step = kCannonShotSpeed * (static_cast<double>(dtMs) / 1000.0);
 
                 if (dist <= kCannonHitDistance || dist <= step) {
-                    target->unit.TakeDamage(kCannonDamage);
+                    target->unit.TakeDamage(shot->damage);
                     done = true;
                 }
                 else {
@@ -681,7 +689,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
                     shot->y += dy / dist * step;
 
                     if (dtMs >= shot->remainingMs) {
-                        target->unit.TakeDamage(kCannonDamage);   // 수명이 다하면 명중 처리
+                        target->unit.TakeDamage(shot->damage);   // 수명이 다하면 명중 처리
                         done = true;
                     }
                     else {
@@ -732,6 +740,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
                 shot.y = towerY + kTowerCenter;
                 shot.targetUnitId = best->unit.GetId();
                 shot.remainingMs = kCannonShotLifeMs;
+                shot.damage = ScaledDamage(kCannonDamage, tower.atkPercent);
                 towerShots_.push_back(shot);
                 tower.cooldownMs = kCannonCooldownMs;
             }
@@ -763,6 +772,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
                 shot.targetX = unitCenterX(*best);
                 shot.targetY = unitCenterY(*best);
                 shot.remainingMs = kMortarFlightMs;
+                shot.damage = ScaledDamage(kMortarDamage, tower.atkPercent);
                 towerShots_.push_back(shot);
                 tower.cooldownMs = kMortarCooldownMs;
             }
@@ -810,6 +820,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
             if (target && tower.cooldownMs == 0) {
                 int damage = static_cast<int>(target->unit.GetMaxHp() * kInfernoDamageRatio);
                 if (damage < 1) damage = 1;
+                damage = ScaledDamage(damage, tower.atkPercent);
                 target->unit.TakeDamage(damage);
                 tower.cooldownMs = kInfernoIntervalMs;
             }
