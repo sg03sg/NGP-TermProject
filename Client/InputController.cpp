@@ -2,11 +2,11 @@
 #include "GameWindow.h"
 #include "LobbyUiCommon.h"
 #include "../resource.h"
-#include "../RendererGlobals.h"
-#include "../GameTypes.h"
+#include "ClientLayout.h"
+#include <cstdio>
 
 namespace {
-    // 전투 화면 하단 병종 UI의 슬롯, Renderer가 uis[1]을 기준으로 60픽셀 간격으로 그리는 위치와 같음
+    // 전투 화면 하단 병종 UI의 슬롯, GameRenderer가 uis[1]을 기준으로 60픽셀 간격으로 그리는 위치와 같음
     constexpr int kUnitSlotCount = 3;
     constexpr int kUnitSlotStep = 60;
     constexpr int kUnitSlotWidth[kUnitSlotCount] = { 55, 55, 70 };
@@ -32,29 +32,15 @@ namespace {
         return RECT{ uis[0].x, uis[0].y, uis[0].x + uis[0].length, uis[0].y + uis[0].height };
     }
 
-    bool IsOnTower(const tower& target, const POINT& point)
+    // 마을회관이나 방어 타워 위의 클릭인지, 파괴된 구조물은 제외
+    bool IsOnStructure(const BattleSnapshot& snapshot, const POINT& point)
     {
-        if (!target.active) return false;
-        const RECT area = { target.x, target.y, target.x + kStructureSize, target.y + kStructureSize };
-        return PtInRect(&area, point) != FALSE;
-    }
+        for (const StructureInitInfo& structure : snapshot.structures) {
+            if (structure.hp == 0) continue;
 
-    // 마을회관이나 방어 타워 위의 클릭인지
-    bool IsOnStructure(const POINT& point)
-    {
-        if (IsOnTower(villageking, point)) return true;
-
-        const int stageIdx = gameState - STATE_STAGE1;
-        if (stageIdx < 0 || stageIdx >= 3) return false;
-
-        for (int i = 0; i < cannonCount[stageIdx]; ++i)
-            if (IsOnTower(cannons[stageIdx][i], point)) return true;
-        for (int i = 0; i < mortarCount[stageIdx]; ++i)
-            if (IsOnTower(mortars[stageIdx][i], point)) return true;
-        for (int i = 0; i < infernoCount[stageIdx]; ++i) {
-            const InfernoTower& inferno = infernos[stageIdx][i];
-            if (!inferno.active) continue;
-            const RECT area = { inferno.x, inferno.y, inferno.x + kStructureSize, inferno.y + kStructureSize };
+            const int x = static_cast<int>(structure.x);
+            const int y = static_cast<int>(structure.y);
+            const RECT area = { x, y, x + kStructureSize, y + kStructureSize };
             if (PtInRect(&area, point)) return true;
         }
         return false;
@@ -73,19 +59,15 @@ InputController::~InputController()
 
 void InputController::OnLButtonDown(int x, int y)
 {
-    // 로딩 중에는 모든 클릭 무시
-    if (isLoading) return;
-
     const POINT point = { x, y };
 
-    if (gameState == STATE_SHOP) {
-        OnShopClick(point);
-        return;
-    }
-
+    // 로딩과 접속 대기 중의 클릭은 무시
     switch (lobby_.State().Screen()) {
     case ScreenState::Lobby:
         OnLobbyClick(point);
+        break;
+    case ScreenState::Shop:
+        OnShopClick(point);
         break;
     case ScreenState::PartyWaiting:
         OnPartyClick(point);
@@ -104,7 +86,7 @@ void InputController::OnLButtonDown(int x, int y)
 bool InputController::IsChatInputActive() const
 {
     const ScreenState screen = lobby_.State().Screen();
-    return !isLoading && (screen == ScreenState::PartyWaiting || screen == ScreenState::Battle) && chat_.IsOpen();
+    return (screen == ScreenState::PartyWaiting || screen == ScreenState::Battle) && chat_.IsOpen();
 }
 
 void InputController::OnChar(wchar_t ch)
@@ -130,7 +112,7 @@ void InputController::OnImeComposition(const std::wstring& result, const std::ws
 
 bool InputController::IsUnitLocked(UnitType type) const
 {
-    const int stageIdx = gameState - STATE_STAGE1;
+    const int stageIdx = static_cast<int>(lobby_.State().Snapshot().mapId) - 1;
     const int unitIdx = static_cast<int>(type);
     if (stageIdx < 0 || stageIdx >= 3) return false;
     if (unitIdx < 0 || unitIdx >= kUnitSlotCount) return false;
@@ -185,13 +167,8 @@ void InputController::PaintOverlay(HDC hdc)
 
 void InputController::OnLobbyClick(const POINT& point)
 {
-
-    // 문이 그려지는 메뉴 화면에서만 맵 선택
-    if (gameState != STATE_MENU) return;
-
     if (PtInRect(&shopButton, point)) {
-        gameState = STATE_SHOP;
-        GameWindow_Invalidate();
+        lobby_.OpenShop();
         return;
     }
 
@@ -223,8 +200,6 @@ void InputController::OnPartyClick(const POINT& point)
 
 void InputController::OnBattleClick(const POINT& point)
 {
-    if (gameState < STATE_STAGE1 || gameState > STATE_STAGE3) return;
-
     // 중단 투표창 위의 클릭은 투표 버튼만 처리하고 전장 클릭으로 보지 않음
     if (lobby_.State().Vote().active) {
         const RECT votePanel = PartyUI::VotePanelRect();
@@ -264,7 +239,7 @@ void InputController::OnBattleClick(const POINT& point)
 
     // 구조물 위에는 소환하지 않음
     if (!IsInsideSpawnArea(point.x, point.y)) return;
-    if (IsOnStructure(point)) return;
+    if (IsOnStructure(lobby_.State().Snapshot(), point)) return;
 
     // 이전 스테이지에서 고른 병종이 이번 스테이지에서 잠겨 있으면 바바리안으로 되돌리고, 잠긴 병종은 소환하지 않음
     NormalizeSelection();
@@ -279,8 +254,7 @@ void InputController::OnBattleClick(const POINT& point)
 void InputController::OnShopClick(const POINT& point)
 {
     if (PtInRect(&shopExitButton, point)) {
-        gameState = STATE_MENU;
-        GameWindow_Invalidate();
+        lobby_.CloseShop();
         return;
     }
 

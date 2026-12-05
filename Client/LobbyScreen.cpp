@@ -1,6 +1,5 @@
 ﻿#include "LobbyScreen.h"
 #include "LobbyUiCommon.h"
-#include "../RendererGlobals.h"
 #include "../Protocol.h"
 #include <cstdio>
 
@@ -30,7 +29,7 @@ namespace {
     }
 }
 
-LobbyScreen::LobbyScreen(MapUI::SendFn send, MapUI::RequestIdFn nextRequestId) : state_(), mapUI_(state_, send, nextRequestId), partyUI_(state_, send, nextRequestId)
+LobbyScreen::LobbyScreen(ClientState& state, MapUI::SendFn send, MapUI::RequestIdFn nextRequestId) : state_(state), mapUI_(state_, send, nextRequestId), partyUI_(state_, send, nextRequestId)
 {
 
 }
@@ -73,14 +72,7 @@ bool LobbyScreen::HandlePacketImpl(const PacketCodec::Packet& packet)
             printf("[오류] PARTY_STATE 해석 실패\n");
             return true;
         }
-        const ScreenState previousScreen = state_.Screen();
         state_.ApplyPartyState(party);
-
-        if (previousScreen == ScreenState::Lobby &&
-            state_.Screen() == ScreenState::PartyWaiting &&
-            gameState == STATE_SHOP) {
-            gameState = STATE_MENU;
-        }
         mapUI_.OnJoined();
         printf("[수신] PARTY_STATE: 파티 %u, 스테이지 %u, 방장 %u, 참가자 %u명\n", party.partyId, party.mapId, party.leaderId, (unsigned)party.members.size());
         return true;
@@ -146,6 +138,18 @@ bool LobbyScreen::HandlePacketImpl(const PacketCodec::Packet& packet)
     default:
         return false;
     }
+}
+
+void LobbyScreen::OpenShop()
+{
+    state_.OpenShop();
+    Invalidate();
+}
+
+void LobbyScreen::CloseShop()
+{
+    state_.CloseShop();
+    Invalidate();
 }
 
 bool LobbyScreen::OnMapClicked(uint8_t mapId)
@@ -222,12 +226,6 @@ bool LobbyScreen::OnVoteClicked(bool stop)
     state_.ApplyVoteState(vote);
     Invalidate();
     return true;
-}
-
-void LobbyScreen::PaintVote(HDC hdc)
-{
-    if (state_.Screen() == ScreenState::Battle && state_.Vote().active)
-        partyUI_.DrawVote(hdc, state_.Vote());
 }
 
 bool LobbyScreen::IsPartyVisible() const

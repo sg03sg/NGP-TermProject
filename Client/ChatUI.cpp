@@ -3,7 +3,7 @@
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
 #include "../resource.h"
-#include "../RendererGlobals.h"
+#include "ClientLayout.h"
 #include <algorithm>
 #include <cstdio>
 
