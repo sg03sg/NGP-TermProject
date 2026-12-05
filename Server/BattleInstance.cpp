@@ -137,15 +137,15 @@ Result BattleInstance::TrySpawnUnit(
     entry.attackIntervalMs -= 200 * upgrades.attackSpeedLevel;
 
     // 기존 병종별 정렬과 같은 병종 내 소환 순서를 유지한다.
-    auto position = units.begin();
+    auto position = units_.begin();
 
-    while (position != units.end() &&
+    while (position != units_.end() &&
         position->unit.GetType() <= t) {
         ++position;
     }
 
     // 목록에 등록한다. 등록 성공 후 ID와 마나를 변경한다.
-    units.insert(position, entry);
+    units_.insert(position, entry);
 
     ++nextUnitId;
     player->mana -= manaCost;
@@ -160,7 +160,7 @@ Result BattleInstance::TrySpawnUnit(
 
 Unit* BattleInstance::FindUnit(int id)
 {
-    for (BattleUnit& entry : units) {
+    for (BattleUnit& entry : units_) {
         if (entry.unit.GetId() == id) {
             return &entry.unit;
         }
@@ -173,7 +173,7 @@ int BattleInstance::CountUnits(UnitType type) const
 {
     int count = 0;
 
-    for (const BattleUnit& entry : units) {
+    for (const BattleUnit& entry : units_) {
         if (entry.unit.GetType() == type) {
             ++count;
         }
@@ -184,39 +184,39 @@ int BattleInstance::CountUnits(UnitType type) const
 
 void BattleInstance::ClearUnits()
 {
-    units.clear();
+    units_.clear();
 }
 
 void BattleInstance::ClearUnits(UnitType type)
 {
-    units.erase(
-        remove_if(units.begin(), units.end(),
+    units_.erase(
+        remove_if(units_.begin(), units_.end(),
             [type](const BattleUnit& entry) {
                 return entry.unit.GetType() == type;
             }),
-        units.end()
+        units_.end()
     );
 }
 
 void BattleInstance::RemoveDeadEntities()
 {
-    units.erase(
-        remove_if(units.begin(), units.end(),
+    units_.erase(
+        remove_if(units_.begin(), units_.end(),
             [](const BattleUnit& entry) {
                 return entry.unit.IsDead();
             }),
-        units.end()
+        units_.end()
     );
 }
 
 std::vector<BattleUnit>& BattleInstance::GetUnits()
 {
-    return units;
+    return units_;
 }
 
 const std::vector<BattleUnit>& BattleInstance::GetUnits() const
 {
-    return units;
+    return units_;
 }
 
 BattleInit BattleInstance::BuildBattleInit() const
@@ -292,7 +292,7 @@ void BattleInstance::Update(uint32_t dtMs)
     // 기존 이동 로직은 200ms마다 speed만큼 이동했다.
     constexpr double oldUpdateSeconds = 0.2;
 
-    for (BattleUnit& entry : units)
+    for (BattleUnit& entry : units_)
     {
         Unit& unit = entry.unit;
 
@@ -441,7 +441,7 @@ BattleState BattleInstance::BuildBattleState() const
     message.partyId = partyId_;
     message.serverTick = tick_;
 
-    for (const BattleUnit& entry : units) {
+    for (const BattleUnit& entry : units_) {
         const Unit& unit = entry.unit;
 
         if (unit.IsDead()) {
@@ -706,7 +706,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
     auto unitCenterY = [](const BattleUnit& e) { return e.preciseY + kUnitCenterY; };
 
     auto findEntry = [this](int id) -> BattleUnit* {
-        for (BattleUnit& e : units) {
+        for (BattleUnit& e : units_) {
             if (e.unit.GetId() == id) return &e;
         }
         return nullptr;
@@ -718,7 +718,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
 
         if (shot->mortar) {
             if (dtMs >= shot->remainingMs) {
-                for (BattleUnit& e : units) {
+                for (BattleUnit& e : units_) {
                     if (e.unit.IsDead()) continue;
                     const double dx = unitCenterX(e) - shot->targetX;
                     const double dy = unitCenterY(e) - shot->targetY;
@@ -787,7 +787,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
             BattleUnit* best = nullptr;
             double bestDist = kCannonRange;
 
-            for (BattleUnit& e : units) {
+            for (BattleUnit& e : units_) {
                 if (e.unit.IsDead()) continue;
                 const double dx = unitCenterX(e) - (towerX + 31);
                 const double dy = unitCenterY(e) - (towerY + 31);
@@ -820,7 +820,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
             BattleUnit* best = nullptr;
             double bestDist = -1.0;
 
-            for (BattleUnit& e : units) {
+            for (BattleUnit& e : units_) {
                 if (e.unit.IsDead()) continue;
                 const double dist = std::hypot(unitCenterX(e) - cx, unitCenterY(e) - cy);
                 if (dist > kMortarMinRange && dist > bestDist && dist <= range) {
@@ -858,7 +858,7 @@ void BattleInstance::UpdateTowerAttacks(uint32_t dtMs)
                 tower.targetUnitId = -1;
                 double bestDist = kInfernoRange;
 
-                for (BattleUnit& e : units) {
+                for (BattleUnit& e : units_) {
                     if (e.unit.IsDead()) continue;
 
                     // 다른 인페르노가 이미 붙잡은 병력은 건너뜀

@@ -18,7 +18,7 @@
 
 class GameServer {
 private:
-    std::atomic<SOCKET> listenSocket_;   // Stop()과 AcceptLoop의 동시 접근 방지
+    std::atomic<SOCKET> listenSocket_;   // Stop()과 AcceptThread의 동시 접근 방지
     std::atomic<bool> running_;
     ThreadSafeQueue<Command> requestQueue_;
     std::thread acceptThread_;
@@ -29,8 +29,8 @@ private:
     LobbyBroadcaster lobbyBroadcaster_;
     CommandDispatcher dispatcher_;
 
-    void AcceptLoop();
-    void WorkerLoop();
+    void AcceptThread();
+    void WorkerThread();
 
 public:
     GameServer();

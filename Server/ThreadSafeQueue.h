@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <cstddef>
 #include <utility>
 #include <deque>
@@ -10,7 +10,7 @@ class ThreadSafeQueue {
 private:
     std::deque<T> items_;
     mutable std::mutex mutex_;
-    std::condition_variable cond_;
+    std::condition_variable cv_;
     bool closed_ = false;
 
 public:
@@ -20,26 +20,26 @@ public:
     ThreadSafeQueue(const ThreadSafeQueue&) = delete;
     ThreadSafeQueue& operator=(const ThreadSafeQueue&) = delete;
 
-    // ºñµ¿±â Å¥¿¡ ¾ÆÀÌÅÛ Çª½Ã. ÀÌ¹Ì CloseµÈ Å¥¸é false.
+    // ë¹„ë™ê¸° íì— ì•„ì´í…œ í‘¸ì‹œ. ì´ë¯¸ Closeëœ íë©´ false.
     bool Push(T item) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (closed_) return false;
         items_.push_back(std::move(item));
-        cond_.notify_one();
+        cv_.notify_one();
         return true;
     }
 
-    // ¾ÆÀÌÅÛ ´ë±â ¹× ÆË (ºí·ÎÅ·). CloseµÇ°í ºñ¾î ÀÖÀ¸¸é false.
+    // ì•„ì´í…œ ëŒ€ê¸° ë° íŒ (ë¸”ë¡œí‚¹). Closeë˜ê³  ë¹„ì–´ ìˆìœ¼ë©´ false.
     bool WaitPop(T& item) {
         std::unique_lock<std::mutex> lock(mutex_);
-        cond_.wait(lock, [this]() { return !items_.empty() || closed_; });
-        if (items_.empty()) return false;   // closed_ ÀÌ°í ºó °æ¿ì
+        cv_.wait(lock, [this]() { return !items_.empty() || closed_; });
+        if (items_.empty()) return false;   // closed_ ì´ê³  ë¹ˆ ê²½ìš°
         item = std::move(items_.front());
         items_.pop_front();
         return true;
     }
 
-    // ³íºí·ÎÅ· ÆË ½Ãµµ
+    // ë…¼ë¸”ë¡œí‚¹ íŒ ì‹œë„
     bool TryPop(T& item) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (items_.empty()) return false;
@@ -48,11 +48,11 @@ public:
         return true;
     }
 
-    // Å¥ Á¾·á Ã³¸® ¹× ´ë±â ½º·¹µå ±ú¿ì±â
+    // í ì¢…ë£Œ ì²˜ë¦¬ ë° ëŒ€ê¸° ìŠ¤ë ˆë“œ ê¹¨ìš°ê¸°
     void Close() {
         std::lock_guard<std::mutex> lock(mutex_);
         closed_ = true;
-        cond_.notify_all();
+        cv_.notify_all();
     }
 
     bool IsClosed() const {

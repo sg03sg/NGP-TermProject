@@ -1,6 +1,7 @@
 ﻿#include "LobbyScreen.h"
 #include "LobbyUiCommon.h"
 #include "../Protocol.h"
+#include "../LobbyState.cpp"
 #include <cstdio>
 
 namespace {
@@ -65,6 +66,19 @@ bool LobbyScreen::HandlePacket(const PacketCodec::Packet& packet)
 
 bool LobbyScreen::HandlePacketImpl(const PacketCodec::Packet& packet)
 {
+    // LOBBY_STATE(24) 수신 - 스테이지별 인원·상태
+    if (MessageTypeOf(packet) == kMsgLobbyState) {
+        std::vector<LobbyMapInfo> maps;
+        const char* body = reinterpret_cast<const char*>(packet.data()) + PACKET_HEADER_SIZE;
+        const size_t bodyLength = packet.size() - PACKET_HEADER_SIZE;
+        if (!DecodeLobbyStateBody(body, bodyLength, maps)) {
+            printf("[오류] LOBBY_STATE 해석 실패\n");
+            return true;
+        }
+        state_.ApplyLobbyState(maps);
+        return true;
+    }
+
     switch (static_cast<MessageType>(MessageTypeOf(packet))) {
     case MessageType::PARTY_STATE: {
         PartyState party;
@@ -237,8 +251,11 @@ void LobbyScreen::PaintOverlay(HDC hdc)
 {
     if (state_.Screen() == ScreenState::PartyWaiting)
         partyUI_.Draw(hdc, state_.Party());   // 서버가 보낸 최신 파티 정보로 매번 다시 그림
-    else if (state_.Screen() == ScreenState::Lobby)
+    else if (state_.Screen() == ScreenState::Lobby) {
+        // 스테이지별 모집 현황
+        mapUI_.DrawDoorStatus(hdc, MapList(), doorRects, 3);
         mapUI_.DrawMessage(hdc);
+    }
 }
 
 void LobbyScreen::Paint(HWND hWnd, HDC hdc)

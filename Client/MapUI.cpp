@@ -66,6 +66,25 @@ void MapUI::Draw(HDC hdc, const std::vector<LobbyMapInfo>& mapList)
     DrawMessage(hdc);
 }
 
+// 로비에 모집 현황 표시
+void MapUI::DrawDoorStatus(HDC hdc, const std::vector<LobbyMapInfo>& mapList, const RECT* doors, size_t doorCount)
+{
+    for (const LobbyMapInfo& map : mapList) {
+        if (map.mapId == 0 || map.mapId > doorCount) continue;
+        const RECT& door = doors[map.mapId - 1];
+
+        COLORREF fill = RGB(40, 90, 60);
+        if (map.status == MapStatus::Full)          fill = RGB(90, 90, 90);
+        else if (map.status == MapStatus::InBattle) fill = RGB(120, 45, 45);
+
+        RECT area = { door.left - 30, door.bottom, door.left + 130, door.bottom + 30 };
+        DrawBox(hdc, area, fill, RGB(230, 230, 230));
+
+        const std::wstring status = std::wstring(StatusText(map.status)) + L"  " + std::to_wstring(map.memberCount) + L" / " + std::to_wstring(map.capacity);
+        DrawLabel(hdc, area, status, RGB(255, 255, 255), 20, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+}
+
 void MapUI::DrawMessage(HDC hdc)
 {
     if (message_.empty()) return;
