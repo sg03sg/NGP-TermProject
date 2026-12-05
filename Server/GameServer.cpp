@@ -9,8 +9,8 @@ namespace {
     // 워커 스레드가 한 틱에 처리하는 최대 요청 수
     constexpr int kMaxCommandsPerTick = 256;
 
-    // 클라이언트가 LOBBY_STATE(24)를 처리하게 되면 true로 전환.
-    constexpr bool kEnableLobbyBroadcast = false;
+    // 로비 현황 방송 - 클라이언트가 LOBBY_STATE(24)를 받아 표시하도록 연결
+    constexpr bool kEnableLobbyBroadcast = true;
 }
 
 GameServer::GameServer() : listenSocket_(INVALID_SOCKET), running_(false), dispatcher_(*this) {
