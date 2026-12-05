@@ -206,11 +206,6 @@ void InputController::OnLobbyClick(const POINT& point)
 
 void InputController::OnPartyClick(const POINT& point)
 {
-    if (PtInRect(&shopButton, point)) {
-        gameState = STATE_SHOP;
-        GameWindow_Invalidate();
-        return;
-    }
     // 채팅 아이콘은 채팅창을 열고 닫음
     const RECT chatIcon = chat_.ToggleButtonRect();
     if (PtInRect(&chatIcon, point)) {
