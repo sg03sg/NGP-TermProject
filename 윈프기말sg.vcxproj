@@ -164,6 +164,7 @@
     <ResourceCompile Include="Resource.rc" />
   </ItemGroup>
   <ItemGroup>
+    <Image Include="BMP\unit_lock.bmp" />
     <Image Include="BMP\arrow.bmp" />
     <Image Include="BMP\shoparcher.bmp" />
     <Image Include="BMP\shopbaba.bmp" />
@@ -203,8 +204,15 @@
     <Image Include="BMP\자이언트 걷기 3.bmp" />
     <Image Include="BMP\자이언트 걷기1.bmp" />
     <Image Include="BMP\자이언트 걷기2.bmp" />
+    <Image Include="BMP\중단 투표 버튼 가림.bmp" />
+    <Image Include="BMP\중단 투표창.bmp" />
     <Image Include="BMP\채워진 별.bmp" />
+    <Image Include="BMP\채팅 말풍선.bmp" />
+    <Image Include="BMP\채팅 아이콘.bmp" />
+    <Image Include="BMP\채팅창.bmp" />
     <Image Include="BMP\클오클 시작이미지2.bmp" />
+    <Image Include="BMP\파티 시작 비활성.bmp" />
+    <Image Include="BMP\파티 창.bmp" />
   </ItemGroup>
   <ItemGroup>
     <Media Include="WAV\Villager Talk 클래시 오브 클랜 메뉴브금.wav" />

@@ -36,7 +36,7 @@
     <ClCompile Include="PacketBuffer.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
-    <ClCompile Include="BattleInstance.cpp">
+    <ClCompile Include="Server\BattleInstance.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
   </ItemGroup>
@@ -74,7 +74,7 @@
     <ClInclude Include="PacketBuffer.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="BattleInstance.h">
+    <ClInclude Include="Server\BattleInstance.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
   </ItemGroup>
@@ -205,6 +205,30 @@
       <Filter>리소스 파일</Filter>
     </Image>
     <Image Include="BMP\클오클 시작이미지2.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\unit_lock.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\파티 창.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\파티 시작 비활성.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\채팅 아이콘.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\채팅창.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\채팅 말풍선.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\중단 투표창.bmp">
+      <Filter>리소스 파일</Filter>
+    </Image>
+    <Image Include="BMP\중단 투표 버튼 가림.bmp">
       <Filter>리소스 파일</Filter>
     </Image>
   </ItemGroup>

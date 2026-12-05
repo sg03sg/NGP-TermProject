@@ -1,5 +1,7 @@
 ﻿#include "InputController.h"
 #include "GameWindow.h"
+#include "LobbyUiCommon.h"
+#include "../resource.h"
 #include "../RendererGlobals.h"
 #include "../GameTypes.h"
 
@@ -11,6 +13,13 @@ namespace {
 
     // 구조물 한 칸의 화면상 크기
     constexpr int kStructureSize = 64;
+
+    // 스테이지별로 잠긴 병종
+    constexpr bool kUnitLocked[3][kUnitSlotCount] = {
+        { false, true,  true  },   // 1스테이지: 바바리안만
+        { false, false, true  },   // 2스테이지: 바바리안, 아처
+        { false, false, false },   // 3스테이지: 전부
+    };
 
     RECT UnitSlotRect(int index)
     {
@@ -55,6 +64,11 @@ namespace {
 InputController::InputController(LobbyScreen& lobby, ChatUI& chat, SendFn send, RequestIdFn nextRequestId) : lobby_(lobby), chat_(chat), send_(std::move(send)), nextRequestId_(std::move(nextRequestId))
 {
 
+}
+
+InputController::~InputController()
+{
+    if (lockBitmap_ != nullptr) DeleteObject(lockBitmap_);
 }
 
 void InputController::OnLButtonDown(int x, int y)
@@ -114,6 +128,20 @@ void InputController::OnImeComposition(const std::wstring& result, const std::ws
     chat_.OnComposition(result, composing);
 }
 
+bool InputController::IsUnitLocked(UnitType type) const
+{
+    const int stageIdx = gameState - STATE_STAGE1;
+    const int unitIdx = static_cast<int>(type);
+    if (stageIdx < 0 || stageIdx >= 3) return false;
+    if (unitIdx < 0 || unitIdx >= kUnitSlotCount) return false;
+    return kUnitLocked[stageIdx][unitIdx];
+}
+
+void InputController::NormalizeSelection()
+{
+    if (IsUnitLocked(selectedType_)) selectedType_ = UnitType::Barbarian;
+}
+
 void InputController::SelectUnit(UnitType type)
 {
     selectedType_ = type;
@@ -123,6 +151,27 @@ void InputController::SelectUnit(UnitType type)
 void InputController::PaintOverlay(HDC hdc)
 {
     if (lobby_.State().Screen() != ScreenState::Battle) return;
+
+    NormalizeSelection();
+
+    // 잠긴 병종 슬롯은 아이콘 위에 사슬과 자물쇠 이미지를 얹어 선택할 수 없음을 나타냄
+#ifdef IDB_UNIT_LOCK
+    if (lockBitmap_ == nullptr) lockBitmap_ = LoadResourceBitmap(IDB_UNIT_LOCK);
+#endif
+
+    for (int i = 0; i < kUnitSlotCount; ++i) {
+        if (!IsUnitLocked(static_cast<UnitType>(i))) continue;
+
+        const RECT slot = UnitSlotRect(i);
+
+        if (lockBitmap_ != nullptr) {
+            // 이미지가 슬롯보다 좁으면 가운데에 맞춰 그림
+            BITMAP info;
+            GetObject(lockBitmap_, sizeof(info), &info);
+            const int x = slot.left + ((slot.right - slot.left) - info.bmWidth) / 2;
+            DrawTransparentBitmap(hdc, lockBitmap_, x, slot.top);
+        }
+    }
 
     // 선택된 병종 슬롯에 노란 테두리 표시
     const RECT slot = UnitSlotRect(static_cast<int>(selectedType_));
@@ -210,7 +259,8 @@ void InputController::OnBattleClick(const POINT& point)
         for (int i = 0; i < kUnitSlotCount; ++i) {
             const RECT slot = UnitSlotRect(i);
             if (PtInRect(&slot, point)) {
-                SelectUnit(static_cast<UnitType>(i));
+                // 잠긴 병종은 선택되지 않고 기존 선택을 유지
+                if (!IsUnitLocked(static_cast<UnitType>(i))) SelectUnit(static_cast<UnitType>(i));
                 return;
             }
         }
@@ -220,6 +270,10 @@ void InputController::OnBattleClick(const POINT& point)
     // 구조물 위에는 소환하지 않음
     if (!IsInsideSpawnArea(point.x, point.y)) return;
     if (IsOnStructure(point)) return;
+
+    // 이전 스테이지에서 고른 병종이 이번 스테이지에서 잠겨 있으면 바바리안으로 되돌리고, 잠긴 병종은 소환하지 않음
+    NormalizeSelection();
+    if (IsUnitLocked(selectedType_)) return;
 
     // 전장 클릭은 선택된 병종의 소환 요청으로 서버에 전송, 소환 성공 여부는 서버의 응답으로 반영
     PacketCodec::Packet packet;

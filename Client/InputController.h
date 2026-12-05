@@ -12,6 +12,8 @@ public:
 
     InputController(LobbyScreen& lobby, ChatUI& chat, SendFn send, RequestIdFn nextRequestId);
 
+    ~InputController();
+
     InputController(const InputController&) = delete;
     InputController& operator=(const InputController&) = delete;
 
@@ -29,6 +31,8 @@ private:
     void OnBattleClick(const POINT& point);   // 전투 화면에서 병종 UI 클릭과 전장 클릭을 구분
     bool BuildSpawnRequest(UnitType type, const POINT& pos, PacketCodec::Packet& packet);   // 클릭한 좌표로 소환 요청 생성
     void OnShopClick(const POINT& point);
+    bool IsUnitLocked(UnitType type) const;   // 현재 스테이지에서 잠긴 병종인지
+    void NormalizeSelection();                // 선택된 병종이 잠겨 있으면 바바리안으로 되돌림
 
 
     LobbyScreen& lobby_;
@@ -36,4 +40,5 @@ private:
     SendFn       send_;
     RequestIdFn  nextRequestId_;
     UnitType     selectedType_ = UnitType::Barbarian;   // 선택된 병종
+    HBITMAP      lockBitmap_ = nullptr;                 // 잠긴 병종 슬롯 위에 얹는 사슬과 자물쇠 이미지
 };
