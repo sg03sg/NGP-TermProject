@@ -1,4 +1,5 @@
 ﻿#include "BattleInstance.h"
+#include "../GameTypes.h"
 #include <algorithm>
 #include <climits>
 #include <iostream>
@@ -95,7 +96,11 @@ Result BattleInstance::TrySpawnUnit(
 
     // 4. 음수 좌표를 거부한다.
     // 맵 경계와 구조물 겹침 검사는 맵 기준을 맞춘 뒤 추가한다.
-    if (pos.x < 0 || pos.y < 0) {
+    /*if (pos.x < 0 || pos.y < 0) {
+        result.error = ErrorCode::InvalidPosition;
+        return result;
+    }*/
+    if (!IsInsideSpawnArea(pos.x, pos.y)) {
         result.error = ErrorCode::InvalidPosition;
         return result;
     }

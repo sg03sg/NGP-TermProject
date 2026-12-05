@@ -66,4 +66,19 @@ typedef struct {
     BOOL isMortarShot;     // 대포인지 박격포인지 구분 (간단한 BOOL로 처리) 
 } shot;
 
+constexpr bool IsInsideSpawnArea(int x, int y)
+{
+    constexpr int centerX = 670;
+    constexpr int centerY = 418;
+    constexpr int halfWidth = 435;
+    constexpr int halfHeight = 319;
+
+    const auto dx = static_cast<std::int64_t>(x) - centerX;
+    const auto dy = static_cast<std::int64_t>(y) - centerY;
+    const auto absX = dx < 0 ? -dx : dx;
+    const auto absY = dy < 0 ? -dy : dy;
+
+    return absX * halfHeight + absY * halfWidth <= halfWidth * halfHeight;
+}
+
 #endif

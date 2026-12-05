@@ -1,6 +1,7 @@
 ﻿#include "InputController.h"
 #include "GameWindow.h"
 #include "../RendererGlobals.h"
+#include "../GameTypes.h"
 
 namespace {
     // 전투 화면 하단 병종 UI의 슬롯, Renderer가 uis[1]을 기준으로 60픽셀 간격으로 그리는 위치와 같음
@@ -217,6 +218,7 @@ void InputController::OnBattleClick(const POINT& point)
     }
 
     // 구조물 위에는 소환하지 않음
+    if (!IsInsideSpawnArea(point.x, point.y)) return;
     if (IsOnStructure(point)) return;
 
     // 전장 클릭은 선택된 병종의 소환 요청으로 서버에 전송, 소환 성공 여부는 서버의 응답으로 반영
