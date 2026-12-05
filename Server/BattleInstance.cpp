@@ -982,24 +982,3 @@ AbortVoteResult BattleInstance::BuildAbortVoteResult(VoteOutcome outcome) const
     message.totalVoters = static_cast<uint8_t>(vote_.voters.size());
     return message;
 }
-
-bool BattleInstance::OnVoterLeft(PlayerId leaverId)
-{
-    if (!vote_.active) return false;
-
-    // 나간 사람은 투표 명단과 이미 낸 표에서 모두 뺌. 남은 시간은 그대로 둠
-    auto eraseFrom = [leaverId](std::vector<PlayerId>& ids) {
-        ids.erase(std::remove(ids.begin(), ids.end(), leaverId), ids.end());
-        };
-    eraseFrom(vote_.voters);
-    eraseFrom(vote_.stopVotes);
-    eraseFrom(vote_.continueVotes);
-    vote_.leaverId = leaverId;
-
-    // 투표할 사람이 남지 않았으면 투표를 끝냄
-    if (vote_.voters.empty()) {
-        CancelVote();
-        return false;
-    }
-    return true;
-}

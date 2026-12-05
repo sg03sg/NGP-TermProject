@@ -162,7 +162,6 @@ public:
     bool IsVoteActive() const { return vote_.active; }
     bool IsVoteExpired() const;                                                    // 진행 중이고 시간이 다 됨
     void CancelVote();                                                             // 투표 상태 초기화
-    bool OnVoterLeft(PlayerId leaverId);                                           // 투표 중 다른 사람이 나감: 명단과 표에서 제거 (투표가 계속되면 true)
     AbortVoteStart BuildAbortVoteStart() const;                                    // ABORT_VOTE_START 내용
     bool CastVote(PlayerId pid, bool stop);                                        // 한 표 기록 (기록하면 true, 투표 대상이 아니거나 이미 투표했으면 false)
     VoteOutcome TallyVote() const;                                                 // 전원 응답 또는 시간 만료 시 과반 집계, 그 전에는 Pending

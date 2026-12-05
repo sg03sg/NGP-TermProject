@@ -608,14 +608,7 @@ void CommandDispatcher::HandleLeaveDuringBattle(PartyId partyId, PlayerId leaver
         return;
     }
 
-    // 투표 도중 다른 사람이 또 나간 경우: 투표를 처음부터 다시 하지 않고, 나간 사람만 명단과 표에서 뺌.
-    // 이미 낸 표와 남은 시간은 유지, 바뀐 인원과 필요 찬성 수를 남은 파티원에게 다시 알림
-    if (battle->IsVoteActive() && battle->OnVoterLeft(leaverId)) {
-        SendAbortVoteStart(partyId);
-        ResolveAbortVote(partyId);   // 남은 사람이 모두 응답한 상태가 됐다면 바로 확정
-        return;
-    }
-
+    // 투표 도중 추가 이탈 시에도 기존 표를 버리고 남은 파티원으로 새 투표 시작
     StartAbortVote(partyId, leaverId);
 }
 
