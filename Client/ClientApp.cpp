@@ -3,12 +3,34 @@
 #include "ClientApp.h"
 #include "EncodingUtil.h"
 #include "LobbyUiCommon.h"
-#include "GameWindow.h"
+#include "../GameTypes.h"
 
 #include <sstream>
 #include <conio.h>
+#include <imm.h>
+
+#pragma comment(lib, "imm32.lib")
 
 namespace {
+	const TCHAR* WINDOW_CLASS = TEXT("ClientGameWindow");
+	const TCHAR* WINDOW_TITLE = TEXT("Clash Of Clans");
+
+	const int WINDOW_WIDTH = 1280;
+	const int WINDOW_HEIGHT = 940;
+
+	// IME가 만든 문자열 중 flag에 해당하는 부분을 읽음, lParam에 해당 flag가 없으면 빈 문자열
+	std::wstring ReadImeString(HIMC context, DWORD flag, LPARAM lParam)
+	{
+		if (!(lParam & flag)) return std::wstring();
+
+		const LONG bytes = ImmGetCompositionStringW(context, flag, NULL, 0);
+		if (bytes <= 0) return std::wstring();
+
+		std::wstring text(bytes / sizeof(wchar_t), L'\0');
+		ImmGetCompositionStringW(context, flag, &text[0], bytes);
+		return text;
+	}
+
 	bool SendPacket(NetworkClient& client, const PacketCodec::Packet& packet)
 	{
 		if (packet.empty()) return false;
@@ -67,8 +89,7 @@ bool ClientApp::Initialize()
 	renderer_.Initialize(hInst);
 	renderer_.SetVoteWindow(&lobby_.VoteWindow());
 
-	hWnd_ = GameWindow_Create(hInst);
-	if (hWnd_ == NULL) {
+	if (!CreateMainWindow(hInst)) {
 		printf("[오류] 게임 창을 만들지 못했습니다.\n");
 		net_.Disconnect();
 		NetworkClient::Cleanup();
@@ -77,10 +98,124 @@ bool ClientApp::Initialize()
 	}
 
 	lobby_.SetWindow(hWnd_);
-	GameWindow_SetInput(&input_);
-	GameWindow_SetNickname(&nickname_);
-	GameWindow_SetPaint([this]() { Render(); });
+	chat_.SetWindow(hWnd_);
+	input_.SetWindow(hWnd_);
+	nickname_.SetWindow(hWnd_);
+
+	// 이 시점부터 WndProc이 창 메시지를 ClientApp으로 전달
+	SetWindowLongPtr(hWnd_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+	Invalidate();
 	return true;
+}
+
+bool ClientApp::CreateMainWindow(HINSTANCE hInst)
+{
+	WNDCLASSEX wc = { 0 };
+	wc.cbSize = sizeof(WNDCLASSEX);
+	wc.style = CS_HREDRAW | CS_VREDRAW;
+	wc.lpfnWndProc = WndProc;
+	wc.hInstance = hInst;
+	wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+	wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+	wc.lpszClassName = WINDOW_CLASS;
+
+	if (!RegisterClassEx(&wc)) {
+		return false;
+	}
+
+	hWnd_ = CreateWindow(
+		WINDOW_CLASS,
+		WINDOW_TITLE,
+		WS_OVERLAPPEDWINDOW,
+		0, 0,
+		WINDOW_WIDTH, WINDOW_HEIGHT,
+		NULL, NULL,
+		hInst,
+		NULL);
+
+	if (hWnd_ == NULL) {
+		return false;
+	}
+
+	ShowWindow(hWnd_, SW_SHOW);
+	UpdateWindow(hWnd_);
+
+	// 로딩은 닉네임을 입력한 뒤 SubmitNickname에서 시작
+	return true;
+}
+
+LRESULT CALLBACK ClientApp::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+	if (message == WM_DESTROY) {
+		GameFramework::KillTimer(IDT_LOADING_TIMER);
+		PostQuitMessage(0);
+		return 0;
+	}
+
+	// 대상 등록 전과 해제 뒤에는 기본 처리로 검은 배경만 표시
+	ClientApp* app = reinterpret_cast<ClientApp*>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
+	if (app == nullptr) return DefWindowProc(hWnd, message, wParam, lParam);
+
+	return app->HandleMessage(message, wParam, lParam);
+}
+
+LRESULT ClientApp::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
+{
+	switch (message) {
+	case WM_LBUTTONDOWN:
+		// 클릭 위치 판별과 화면별 분배는 InputController가 담당
+		input_.OnLButtonDown(LOWORD(lParam), HIWORD(lParam));
+		return 0;
+
+	case WM_KEYDOWN:
+		// 방향키처럼 글자가 아닌 키는 InputController가 채팅창으로 전달
+		input_.OnKeyDown(wParam);
+		break;
+
+	case WM_IME_STARTCOMPOSITION:
+		// IME의 기본 조합창은 띄우지 않고 조합 중인 글자를 채팅 입력칸에 직접 표시
+		return 0;
+
+	case WM_IME_COMPOSITION: {
+		// 한글은 마지막 글자가 확정되기 전까지 WM_CHAR로 오지 않으므로 확정된 글자와 조합 중인 글자를 직접 읽음
+		std::wstring result;
+		std::wstring composing;
+		HIMC context = ImmGetContext(hWnd_);
+		if (context != NULL) {
+			result = ReadImeString(context, GCS_RESULTSTR, lParam);
+			composing = ReadImeString(context, GCS_COMPSTR, lParam);
+			ImmReleaseContext(hWnd_, context);
+		}
+		// 닉네임 입력 중에는 닉네임 입력창이 받고, 그 뒤에는 채팅창으로 전달
+		if (nickname_.IsActive()) nickname_.OnComposition(result, composing);
+		else input_.OnImeComposition(result, composing);
+		return 0;
+	}
+
+	case WM_IME_ENDCOMPOSITION:
+		if (nickname_.IsActive()) nickname_.OnComposition(std::wstring(), std::wstring());
+		else input_.OnImeComposition(std::wstring(), std::wstring());
+		return 0;
+
+	case WM_CHAR:
+		// 키보드 글자 입력은 닉네임 입력 중에는 입력창이 받고, 그 뒤에는 InputController를 거쳐 채팅창으로 전달
+		if (nickname_.IsActive()) nickname_.OnChar(static_cast<wchar_t>(wParam));
+		else input_.OnChar(static_cast<wchar_t>(wParam));
+		return 0;
+
+	case WM_PAINT:
+		Render();
+		break;
+
+	default:
+		return DefWindowProc(hWnd_, message, wParam, lParam);
+	}
+	return 0;
+}
+
+void ClientApp::Invalidate() const
+{
+	if (hWnd_) InvalidateRect(hWnd_, NULL, FALSE);
 }
 
 bool ClientApp::Send(const PacketCodec::Packet& packet)
@@ -107,7 +242,7 @@ bool ClientApp::SubmitNickname(const std::wstring& nickname)
 	printf("[송신] HELLO 닉네임=%s (UTF-8 %zu바이트) 요청번호 %u\n", player_.nickname.c_str(), hello.name.size(), helloId);
 	printf("WELCOME을 기다리는 중... (창을 닫거나 콘솔에서 q 입력 시 종료)\n");
 
-	GameWindow_StartLoading();
+	GameFramework::StartTimer(IDT_LOADING_TIMER, 100, false);
 	return true;
 }
 
@@ -207,10 +342,11 @@ void ClientApp::Render()
 
 void ClientApp::Shutdown()
 {
-	GameWindow_SetPaint(nullptr);
-	GameWindow_SetNickname(nullptr);
-	GameWindow_SetInput(nullptr);
-	if (IsWindow(hWnd_)) DestroyWindow(hWnd_);
+	// 창을 닫는 동안의 메시지는 ClientApp으로 전달하지 않음
+	if (IsWindow(hWnd_)) {
+		SetWindowLongPtr(hWnd_, GWLP_USERDATA, 0);
+		DestroyWindow(hWnd_);
+	}
 
 	if (!net_.IsConnected()) {
 		ProcessNetworkEvents();     // 끊기기 직전에 도착한 패킷 처리
@@ -329,7 +465,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		// 같은 파티 전체에 오는 생성 이벤트를 전투 화면의 병력으로 반영
 		if (state_.ApplyUnitCreated(message)) {
 			printf("[화면 병력 등록] ID=%u 좌표=(%u, %u)\n", message.unitId, message.x, message.y);
-			GameWindow_Invalidate();
+			Invalidate();
 		}
 		break;
 	}
@@ -347,7 +483,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 			static_cast<unsigned>(message.maxMana));
 
 		state_.ApplyManaState(message);
-		GameWindow_Invalidate();
+		Invalidate();
 		break;
 	}
 
@@ -380,7 +516,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 				unit.maxHp);
 		}
 		state_.ApplyBattleState(message);
-		GameWindow_Invalidate();
+		Invalidate();
 		break;
 	}
 
@@ -397,7 +533,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		state_.ApplyBattleProgress(progress);
-		GameWindow_Invalidate();
+		Invalidate();
 		break;
 	}
 
@@ -419,7 +555,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 			static_cast<unsigned>(result.stars));
 
 		state_.ApplyBattleResult(result);
-		GameWindow_Invalidate();
+		Invalidate();
 		break;
 	}
 
@@ -477,7 +613,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		state_.ApplyShopState(shop);
-		GameWindow_Invalidate();
+		Invalidate();
 		break;
 	}
 
@@ -494,7 +630,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		lobby_.OnReturnLobby();
-		GameWindow_Invalidate();
+		Invalidate();
 		break;
 	}
 

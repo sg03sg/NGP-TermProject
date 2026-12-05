@@ -1,5 +1,4 @@
 ﻿#include "ChatUI.h"
-#include "GameWindow.h"
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
 #include "../resource.h"
@@ -326,7 +325,7 @@ void ChatUI::Toggle()
     open_ = !open_;
     composing_.clear();
     pendingHigh_ = 0;
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void ChatUI::InsertAtCaret(const std::wstring& text)
@@ -384,7 +383,7 @@ void ChatUI::OnChar(wchar_t ch)
         return;   // Enter, Tab 같은 제어 문자는 여기서 처리하지 않음
     }
 
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void ChatUI::OnComposition(const std::wstring& result, const std::wstring& composing)
@@ -395,7 +394,7 @@ void ChatUI::OnComposition(const std::wstring& result, const std::wstring& compo
     if (!result.empty()) InsertAtCaret(result);
     composing_ = composing;
 
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void ChatUI::OnKeyDown(WPARAM key)
@@ -417,7 +416,7 @@ void ChatUI::OnKeyDown(WPARAM key)
         return;
     }
 
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 bool ChatUI::OnEnterKey()
@@ -444,7 +443,7 @@ bool ChatUI::OnEnterKey()
 
     draft_.clear();
     caret_ = 0;
-    GameWindow_Invalidate();
+    Invalidate();
     return true;
 }
 

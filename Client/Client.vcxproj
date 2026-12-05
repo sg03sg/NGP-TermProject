@@ -142,7 +142,6 @@
     <ClCompile Include="EncodingUtil.cpp" />
     <ClCompile Include="..\PacketCodec.cpp" />
     <ClCompile Include="..\PacketBuffer.cpp" />
-    <ClCompile Include="GameWindow.cpp" />
     <ClCompile Include="..\GameFramework.cpp" />
     <ClCompile Include="PartyUI.cpp" />
     <ClCompile Include="InputController.cpp" />
@@ -165,7 +164,6 @@
     <ClInclude Include="..\PacketBuffer.h" />
     <ClInclude Include="..\Message.h" />
     <ClInclude Include="..\Protocol.h" />
-    <ClInclude Include="GameWindow.h" />
     <ClInclude Include="..\GameFramework.h" />
     <ClInclude Include="..\GameTypes.h" />
     <ClInclude Include="..\Unit.h" />

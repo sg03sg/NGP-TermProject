@@ -17,6 +17,7 @@ public:
     InputController(const InputController&) = delete;
     InputController& operator=(const InputController&) = delete;
 
+    void SetWindow(HWND hWnd) { hWnd_ = hWnd; }   // 병종 선택이 바뀌면 이 창을 다시 그리게 함
     void OnLButtonDown(int x, int y);   // 창의 왼쪽 클릭 좌표를 받아 현재 화면 단계에 맞게 분배
     void OnChar(wchar_t ch);            // 키보드로 입력된 글자를 채팅창이 열려 있을 때 채팅 UI로 전달
     void OnKeyDown(WPARAM key);         // 방향키 같은 글자가 아닌 키를 채팅창이 열려 있을 때 채팅 UI로 전달
@@ -35,6 +36,9 @@ private:
     void NormalizeSelection();                // 선택된 병종이 잠겨 있으면 바바리안으로 되돌림
 
 
+    void Invalidate() const { if (hWnd_) InvalidateRect(hWnd_, NULL, FALSE); }   // 창을 다시 그리도록 요청
+
+    HWND         hWnd_ = nullptr;
     LobbyScreen& lobby_;
     ChatUI&      chat_;
     SendFn       send_;

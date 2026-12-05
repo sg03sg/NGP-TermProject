@@ -30,6 +30,10 @@ public:
     HWND Window() const { return hWnd_; }
 
 private:
+    static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);   // 창 메시지 수신
+    LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);   // 입력과 그리기를 담당 객체로 전달
+    bool CreateMainWindow(HINSTANCE hInst);              // 게임 창 생성과 표시
+    void Invalidate() const;                             // 창을 다시 그리도록 요청
     bool Send(const PacketCodec::Packet& packet);
     bool SubmitNickname(const std::wstring& nickname);   // HELLO 전송 후 로딩 시작
     void HandlePacket(const PacketCodec::Packet& packet);

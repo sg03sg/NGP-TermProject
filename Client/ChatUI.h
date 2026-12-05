@@ -20,7 +20,8 @@ public:
     ChatUI(const ChatUI&) = delete;
     ChatUI& operator=(const ChatUI&) = delete;
 
-    void Toggle();                                                 // 창을 열고 닫는다
+    void SetWindow(HWND hWnd) { hWnd_ = hWnd; }                    // 내용이 바뀌면 이 창을 다시 그리게 함
+    void Toggle();                                                // 창을 열고 닫는다
     bool OnEnterKey();                                             // 입력 중인 문장을 서버로 보내고 비운다
     void OnChar(wchar_t ch);                                       // 확정된 글자를 커서 위치에 더하고 백스페이스는 커서 앞 글자를 지운다
     void OnComposition(const std::wstring& result, const std::wstring& composing);   // 한글 IME 입력, 확정된 글자는 커서 위치에 더하고 조합 중인 글자는 따로 보관
@@ -35,6 +36,9 @@ private:
     void LoadBitmaps();                          // 리소스의 이미지를 처음 그릴 때 한 번 로드
     void InsertAtCaret(const std::wstring& text);   // 커서 위치에 글자를 끼워 넣고 커서를 뒤로 옮김, UTF-8 100바이트를 넘는 글자는 넣지 않음
 
+    void Invalidate() const { if (hWnd_) InvalidateRect(hWnd_, NULL, FALSE); }   // 창을 다시 그리도록 요청
+
+    HWND               hWnd_ = nullptr;
     const ClientState& state_;
     SendFn             send_;
     RequestIdFn        nextRequestId_;

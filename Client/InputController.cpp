@@ -1,5 +1,4 @@
 ﻿#include "InputController.h"
-#include "GameWindow.h"
 #include "LobbyUiCommon.h"
 #include "../resource.h"
 #include "ClientLayout.h"
@@ -127,7 +126,7 @@ void InputController::NormalizeSelection()
 void InputController::SelectUnit(UnitType type)
 {
     selectedType_ = type;
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void InputController::PaintOverlay(HDC hdc)

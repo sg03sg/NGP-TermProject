@@ -1,5 +1,4 @@
 ﻿#include "NicknameUI.h"
-#include "GameWindow.h"
 #include "LobbyUiCommon.h"
 
 namespace {
@@ -87,7 +86,7 @@ void NicknameUI::OnChar(wchar_t ch)
     if (ch == L'\b') {
         if (!name_.empty()) name_.pop_back();
         message_.clear();
-        GameWindow_Invalidate();
+        Invalidate();
         return;
     }
 
@@ -105,7 +104,7 @@ void NicknameUI::OnComposition(const std::wstring& result, const std::wstring& c
 
     // 조합 중인 글자가 확정되어도 글자 수 제한을 넘는다면 보여주지 않음
     composing_ = name_.size() + composing.size() <= kMaxNicknameChars ? composing : std::wstring();
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void NicknameUI::Append(wchar_t ch)
@@ -115,7 +114,7 @@ void NicknameUI::Append(wchar_t ch)
 
     name_ += ch;
     message_.clear();
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void NicknameUI::Submit()
@@ -123,18 +122,18 @@ void NicknameUI::Submit()
     const std::wstring nickname = Trim(name_);
     if (nickname.empty()) {
         message_ = L"닉네임을 입력하세요.";
-        GameWindow_Invalidate();
+        Invalidate();
         return;
     }
 
     if (!submit_(nickname)) {
         message_ = L"서버로 닉네임을 보내지 못했습니다.";
-        GameWindow_Invalidate();
+        Invalidate();
         return;
     }
 
     active_ = false;
-    GameWindow_Invalidate();
+    Invalidate();
 }
 
 void NicknameUI::Draw(HDC hdc)
