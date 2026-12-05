@@ -61,14 +61,14 @@ bool GameServer::Start(int port) {
     listenSocket_ = sock;
     running_ = true;
     std::cout << "[GameServer] 로비 방송: " << (kEnableLobbyBroadcast ? "켜짐" : "꺼짐") << std::endl;
-    acceptThread_ = std::thread(&GameServer::AcceptLoop, this);
-    workerThread_ = std::thread(&GameServer::WorkerLoop, this);
+    acceptThread_ = std::thread(&GameServer::AcceptThread, this);
+    workerThread_ = std::thread(&GameServer::WorkerThread, this);
 
     std::cout << "[GameServer] 소켓 초기화 및 스레드 기동 완료 (Port: " << port << ")" << std::endl;
     return true;
 }
 
-void GameServer::AcceptLoop() {
+void GameServer::AcceptThread() {
     int consecutiveErrors = 0;
     while (running_) {
         SOCKADDR_IN clientAddr;
@@ -117,7 +117,7 @@ bool GameServer::PushRequest(Command command) {
     return requestQueue_.Push(std::move(command));
 }
 
-void GameServer::WorkerLoop()
+void GameServer::WorkerThread()
 {
     using Clock = std::chrono::steady_clock;
 
@@ -149,9 +149,7 @@ void GameServer::WorkerLoop()
         previous += elapsed;
 
         // 3. 전투별 이동 계산
-        for (auto& entry : battleManager_.Battles()) {
-            entry.second->Update(dtMs);
-        }
+        battleManager_.UpdateAll(dtMs);
 
         // 4. 약 100ms마다 최신 전투 상태 전송
         const auto sendNow = Clock::now();

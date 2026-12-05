@@ -135,7 +135,7 @@ private:
     PartyId                  partyId_ = 0;      // 이 전투를 가진 파티
     MapDataId                mapDataId_ = 0;    // 인원에 맞춰 고른 맵
     std::vector<PlayerState> players_;          // 개인 마나 등 상태
-    std::vector<BattleUnit> units;
+    std::vector<BattleUnit> units_;
     uint32_t nextUnitId = 1;
     std::vector<Tower>       towers_;           // 적 방어타워 사본
     Structure                townHall_;         // 핵심 구조물

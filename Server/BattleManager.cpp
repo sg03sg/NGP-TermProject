@@ -1,4 +1,5 @@
 ﻿#include "BattleManager.h"
+#include "MapCatalog.h"
 #include <iostream>
 
 BattleCreateResult BattleManager::CreateBattle(PartyId partyId, const MapData& mapData, const std::vector<PlayerId>& members, BattleInstance*& outBattle)
@@ -21,6 +22,20 @@ BattleCreateResult BattleManager::CreateBattle(PartyId partyId, const MapData& m
     battles_.emplace(partyId, std::move(battle));
 
     return BattleCreateResult::Created;
+}
+
+// 맵 데이터 생성은 MapCatalog의 BuildMapData가 함
+bool BattleManager::ResolveMapData(MapDataId mapId, size_t playerCount, MapData& out) const
+{
+    return BuildMapData(mapId, playerCount, out);
+}
+
+// 전투별 갱신
+void BattleManager::UpdateAll(uint32_t dtMs)
+{
+    for (auto& entry : battles_) {
+        entry.second->Update(dtMs);
+    }
 }
 
 BattleInstance* BattleManager::FindBattle(PartyId partyId)

@@ -23,6 +23,12 @@ public:
     // 전투를 만들어 Initialize까지 마친 뒤 보관. 성공하면 outBattle에 만든 전투를 돌려준다.
     BattleCreateResult CreateBattle(PartyId partyId, const MapData& mapData, const std::vector<PlayerId>& members, BattleInstance*& outBattle);
 
+    // 스테이지와 인원 수에 맞는 맵 데이터를 고른다. 없는 스테이지면 false
+    bool ResolveMapData(MapDataId mapId, size_t playerCount, MapData& out) const;
+
+    // 보관 중인 모든 전투를 dtMs만큼 갱신
+    void UpdateAll(uint32_t dtMs);
+
     BattleInstance* FindBattle(PartyId partyId);
 
     // 보관 중인 전투를 지움.

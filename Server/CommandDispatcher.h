@@ -34,7 +34,7 @@ private:
 
     // 접속
     void HandleHello(const Command& cmd);
-    void HandleDisconnected(int sessionId);
+    void HandleDisconnect(int sessionId);
 
     // 로비와 파티
     void HandleJoinMap(const Command& cmd);
@@ -49,14 +49,14 @@ private:
 
     // 전투
     void HandleSpawn(const Command& cmd);
-    void HandleAbortVoteCast(const Command& cmd);
+    void HandleVoteCast(const Command& cmd);
     void StartAbortVote(PartyId partyId, PlayerId leaverId);   // 남은 파티원에게 ABORT_VOTE_START 전송, 20초 타이머 시작
     void SendAbortVoteStart(PartyId partyId);                  // 진행 중인 투표의 현재 내용(남은 시간·필요 찬성 수·인원)을 파티원에게 전송
     void HandleLeaveDuringBattle(PartyId partyId, PlayerId leaverId);   // 전투 중 이탈: 남은 파티원으로 새 투표 시작
     void ResolveAbortVote(PartyId partyId);                    // 집계가 확정되면 ABORT_VOTE_RESULT 전송, 가결이면 전투 정리와 대기실 복귀
 
     // 좌표 테스트
-    void HandleMarkerRequest(const Command& cmd);
+    void HandleMarker(const Command& cmd);
 
 public:
     explicit CommandDispatcher(GameServer& server);

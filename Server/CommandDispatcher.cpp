@@ -189,7 +189,7 @@ void CommandDispatcher::Dispatch(const Command& cmd)
         DispatchPacket(cmd);
         break;
     case Command::Type::Disconnected:
-        HandleDisconnected(cmd.sessionId);
+        HandleDisconnect(cmd.sessionId);
         break;
     }
 }
@@ -206,8 +206,8 @@ void CommandDispatcher::DispatchPacket(const Command& cmd)
     case MessageType::CHAT_SEND:        HandleChatSend(cmd);        break;
     case MessageType::SHOP_REQUEST:     HandleShopRequest(cmd);     break;
     case MessageType::SPAWN_REQUEST:    HandleSpawn(cmd);           break;
-    case MessageType::ABORT_VOTE_CAST:  HandleAbortVoteCast(cmd);   break;
-    case MessageType::MARKER_REQUEST:   HandleMarkerRequest(cmd);   break;
+    case MessageType::ABORT_VOTE_CAST:  HandleVoteCast(cmd);   break;
+    case MessageType::MARKER_REQUEST:   HandleMarker(cmd);   break;
 
     default:
         // 서버가 보내는 종류이거나 정의되지 않은 종류
@@ -501,7 +501,7 @@ void CommandDispatcher::HandleSpawn(const Command& cmd) {
         << '\n';
 }
 
-void CommandDispatcher::HandleAbortVoteCast(const Command& cmd)
+void CommandDispatcher::HandleVoteCast(const Command& cmd)
 {
     AbortVoteCast request;
     PacketHeader header;
@@ -672,7 +672,7 @@ void CommandDispatcher::UpdateAbortVotes(uint32_t dtMs)
     for (PartyId partyId : expired) ResolveAbortVote(partyId);
 }
 
-void CommandDispatcher::HandleMarkerRequest(const Command& cmd)
+void CommandDispatcher::HandleMarker(const Command& cmd)
 {
     MarkerRequest req;
     PacketHeader header;
@@ -748,7 +748,7 @@ void CommandDispatcher::HandleStartGame(const Command& cmd)
 
     // 확정된 인원에 맞는 스테이지 맵 데이터 생성
     MapData map;
-    if (!BuildMapData(static_cast<MapDataId>(party->GetMapId()), party->Size(), map)) {
+    if (!server_.GetBattleManager().ResolveMapData(static_cast<MapDataId>(party->GetMapId()), party->Size(), map)) {
         reject(PartyError::InvalidStage);
         return;
     }
@@ -789,7 +789,7 @@ void CommandDispatcher::HandleStartGame(const Command& cmd)
         << " battle initialized\n";
 }
 
-void CommandDispatcher::HandleDisconnected(int sessionId)
+void CommandDispatcher::HandleDisconnect(int sessionId)
 {
     std::cout << "[CommandDispatcher] 세션 " << sessionId << ": 연결 종료 이벤트 수신" << std::endl;
 
