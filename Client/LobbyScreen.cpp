@@ -1,5 +1,6 @@
 ﻿#include "LobbyScreen.h"
 #include "LobbyUiCommon.h"
+#include "ClientLayout.h"
 #include "../Protocol.h"
 #include "../LobbyState.cpp"
 #include <cstdio>
