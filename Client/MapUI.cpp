@@ -2,11 +2,6 @@
 #include "LobbyUiCommon.h"
 
 namespace {
-    constexpr int kButtonWidth = 300;
-    constexpr int kButtonHeight = 220;
-    constexpr int kButtonGap = 60;
-    constexpr int kButtonTop = 330;
-
     const wchar_t* StatusText(MapStatus status)
     {
         switch (status)
@@ -25,45 +20,6 @@ namespace {
 MapUI::MapUI(const ClientState& state, SendFn send, RequestIdFn nextRequestId) : state_(state), send_(std::move(send)), nextRequestId_(std::move(nextRequestId))
 {
 
-}
-
-RECT MapUI::ButtonRect(size_t index, size_t count) const
-{
-    RECT rect = { 0, 0, 0, 0 };
-    if (count == 0) return rect;
-
-    const int total = (int)count * kButtonWidth + (int)(count - 1) * kButtonGap;
-    const int left = (kScreenWidth - total) / 2 + (int)index * (kButtonWidth + kButtonGap);
-    rect.left = left;
-    rect.top = kButtonTop;
-    rect.right = left + kButtonWidth;
-    rect.bottom = kButtonTop + kButtonHeight;
-    return rect;
-}
-
-void MapUI::Draw(HDC hdc, const std::vector<LobbyMapInfo>& mapList)
-{
-    RECT title = { 0, 180, kScreenWidth, 260 };
-    DrawLabel(hdc, title, L"스테이지 선택", RGB(255, 255, 255), 44, DT_CENTER | DT_VCENTER | DT_SINGLELINE, true);
-
-    for (size_t i = 0; i < mapList.size(); ++i) {
-        const LobbyMapInfo& map = mapList[i];
-        const RECT button = ButtonRect(i, mapList.size());
-
-        COLORREF fill = RGB(40, 90, 60);                                 // 모집 중
-        if (map.status == MapStatus::Full)          fill = RGB(90, 90, 90);
-        else if (map.status == MapStatus::InBattle) fill = RGB(120, 45, 45);
-        DrawBox(hdc, button, fill, RGB(230, 230, 230));
-
-        RECT nameArea = { button.left, button.top + 40, button.right, button.top + 110 };
-        DrawLabel(hdc, nameArea, L"스테이지 " + std::to_wstring(map.mapId), RGB(255, 255, 255), 34, DT_CENTER | DT_VCENTER | DT_SINGLELINE, true);
-
-        RECT statusArea = { button.left, button.top + 120, button.right, button.top + 180 };
-        const std::wstring status = std::wstring(StatusText(map.status)) + L"  " + std::to_wstring(map.memberCount) + L" / " + std::to_wstring(map.capacity);
-        DrawLabel(hdc, statusArea, status, RGB(255, 255, 255), 26, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    }
-
-    DrawMessage(hdc);
 }
 
 // 로비에 모집 현황 표시

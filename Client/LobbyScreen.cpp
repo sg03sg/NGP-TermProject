@@ -259,32 +259,6 @@ void LobbyScreen::PaintOverlay(HDC hdc)
     }
 }
 
-void LobbyScreen::Paint(HWND hWnd, HDC hdc)
-{
-    RECT client;
-    GetClientRect(hWnd, &client);
-    const int width = client.right > 0 ? client.right : kScreenWidth;
-    const int height = client.bottom > 0 ? client.bottom : kScreenHeight;
-
-    HDC memDC = CreateCompatibleDC(hdc);
-    HBITMAP backBuffer = CreateCompatibleBitmap(hdc, width, height);
-    HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, backBuffer);
-
-    RECT whole = { 0, 0, width, height };
-    DrawBox(memDC, whole, RGB(20, 20, 30), RGB(20, 20, 30));
-
-    if (state_.Screen() == ScreenState::PartyWaiting)
-        partyUI_.Draw(memDC, state_.Party());
-    else
-        mapUI_.Draw(memDC, MapList());
-
-    BitBlt(hdc, 0, 0, width, height, memDC, 0, 0, SRCCOPY);
-
-    SelectObject(memDC, oldBitmap);
-    DeleteObject(backBuffer);
-    DeleteDC(memDC);
-}
-
 void LobbyScreen::OnReturnLobby()
 {
     state_.Clear();

@@ -277,8 +277,9 @@ void GameRenderer::DrawShop(HDC hdc, const ShopState& shop)
     RestoreDC(hdc, saved);
 }
 
-void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, int mana, const ShopState& shop)
+void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const ManaState& manaState, const ShopState& shop)
 {
+    const int mana = manaState.mana;
     const int saved = SaveDC(hdc);
     HDC source = CreateCompatibleDC(hdc);
     const ResourceManager& images = resources_;

@@ -47,7 +47,7 @@ public:
     void DrawLoading(HDC hdc, int progress);                               // 로딩 화면
     void DrawMenu(HDC hdc, int starCount);                                 // 스테이지 문과 상점 버튼
     void DrawShop(HDC hdc, const ShopState& shop);                         // 상점 화면
-    void DrawBattle(HDC hdc, const BattleSnapshot& snapshot, int mana, const ShopState& shop);   // 전장과 병종 UI, 받은 목록 순서대로
+    void DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const ManaState& mana, const ShopState& shop);   // 전장과 병종 UI, 받은 목록 순서대로
     void DrawProgress(HDC hdc, const BattleProgress& progress);            // 남은 시간과 파괴 정도를 나타내는 별
     void DrawResult(HWND hWnd, HDC hdc, const BattleResult& result);       // 승리 또는 패배 화면
     void DrawVote(HDC hdc, const VoteState& voteState);                    // 진행 중인 중단 투표창

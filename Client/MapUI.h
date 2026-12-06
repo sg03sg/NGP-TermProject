@@ -16,8 +16,6 @@ public:
 
     MapUI(const ClientState& state, SendFn send, RequestIdFn nextRequestId);
 
-    
-    void Draw(HDC hdc, const std::vector<LobbyMapInfo>& mapList);   // 클라이언트가 가진 맵 목록 표시
     void DrawMessage(HDC hdc);                                      // 안내 문구만 표시, 다른 화면 위에 얹을 때 사용
     void DrawDoorStatus(HDC hdc, const std::vector<LobbyMapInfo>& mapList, const RECT* doors, size_t doorCount); // 모집 현황
     bool OnMapClicked(uint8_t mapId);                               // 선택한 맵의 참가 요청 생성·전송
@@ -28,8 +26,6 @@ public:
     void Reset();                                                               // 로비 복귀 시 대기 상태 초기화
 
 private:
-    RECT ButtonRect(size_t index, size_t count) const;
-
     const ClientState& state_;
     SendFn             send_;
     RequestIdFn        nextRequestId_;

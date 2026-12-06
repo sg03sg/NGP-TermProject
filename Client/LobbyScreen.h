@@ -26,7 +26,6 @@ public:
     void OnAbortVoteResult(const AbortVoteResult& message);   // ABORT_VOTE_RESULT 수신: 투표창을 닫고 가결이면 파티 대기창으로 복귀
     bool OnVoteClicked(bool stop);                        // 중단 또는 재개 선택 전송
     PartyUI& VoteWindow() { return partyUI_; }            // 투표창을 그리는 GameRenderer에 전달
-    void Paint(HWND hWnd, HDC hdc);                       // 현재 화면을 백버퍼에 그려 hdc로 복사
     void PaintOverlay(HDC hdc);                           // 기존 게임 화면 위에 파티 대기창과 안내 문구만 얹어 그림
     bool IsPartyVisible() const;                          // 파티 대기창이 떠 있는지
 

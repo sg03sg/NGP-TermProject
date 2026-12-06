@@ -82,20 +82,20 @@ private:
     ScreenState               screen_ = ScreenState::Loading; // 현재 화면 단계
     int                       loadingProgress_ = 0;           // 로딩 막대 비율
     ShopState                 shop_{};                        // 보유 별, 강화 단계, 스테이지별 최고 별
-    BattleInit                battle_;
+    BattleInit                battleInit_;                    // 전투 시작 때 받은 파티 번호와 참가자, 구조물 정보
 
     // 채팅
     std::vector<ChatEntry>    chatLog_;                          // 받은 채팅 내역
 
     // 전투 상태·결과
-    BattleSnapshot                  snapshot_;      // 전투 화면에 그릴 대상
-    int                             mana_ = 0;      // 내 마나
+    BattleSnapshot                  battle_;        // 전투 화면에 그릴 대상
+    ManaState                       mana_{};        // 내 마나
     BattleProgress                  progress_{};    // 남은 시간과 별
     BattleResult                    result_{};      // 마지막 전투 결과
     VoteState                       vote_;          // 중단 투표 표시 상태
     std::map<PlayerId, std::string> knownNames_;    // 파티 명단에서 본 이름, 나간 사람의 이름 표시에 사용
 
-    void ClearBattleSnapshot() { snapshot_ = BattleSnapshot{}; }
+    void ClearBattleSnapshot() { battle_ = BattleSnapshot{}; }
 
 public:
     //로비·파티 ----
@@ -111,7 +111,7 @@ public:
     void ApplyBattleInit(const BattleInit& message);
     bool ApplyUnitCreated(const UnitCreated& message);            // 병력을 추가했으면 true
     void ApplyBattleState(const BattleState& message);
-    void ApplyManaState(const ManaState& mana) { mana_ = mana.mana; }
+    void ApplyManaState(const ManaState& mana) { mana_ = mana; }
     void ApplyBattleProgress(const BattleProgress& progress) { progress_ = progress; }
     void ApplyBattleResult(const BattleResult& result) { result_ = result; screen_ = ScreenState::Result; vote_ = VoteState{}; }
 
@@ -120,9 +120,9 @@ public:
     void ReturnToParty();                                         // 중단 가결 후 파티 대기창으로 복귀
     std::string KnownName(PlayerId id) const;                     // 명단에서 본 이름, 없으면 빈 문자열
     const VoteState& Vote() const { return vote_; }
-    const BattleInit& Battle() const { return battle_; }
-    const BattleSnapshot& Snapshot() const { return snapshot_; }
-    int Mana() const { return mana_; }
+    const BattleInit& BattleInfo() const { return battleInit_; }
+    const BattleSnapshot& Battle() const { return battle_; }
+    const ManaState& Mana() const { return mana_; }
     const BattleProgress& Progress() const { return progress_; }
     const BattleResult& Result() const { return result_; }
     const std::vector<ChatEntry>& ChatLog() const { return chatLog_; }

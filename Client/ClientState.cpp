@@ -61,7 +61,7 @@ void ClientState::Clear()
 {
     // 로비 복귀: myPlayerId_, lobbyMaps_, shop_은 유지
     party_ = PartySnapshot{};
-    battle_ = BattleInit{};
+    battleInit_ = BattleInit{};
     ClearBattleSnapshot();
     chatLog_.clear();   // 파티를 떠나면 채팅 내역도 비움
     vote_ = VoteState{};
@@ -72,7 +72,7 @@ void ClientState::Clear()
 void ClientState::ReturnToParty()
 {
     // 파티와 채팅 내역은 유지하고 전투 정보만 비움
-    battle_ = BattleInit{};
+    battleInit_ = BattleInit{};
     ClearBattleSnapshot();
     vote_ = VoteState{};
     screen_ = ScreenState::PartyWaiting;
@@ -86,16 +86,16 @@ std::string ClientState::KnownName(PlayerId id) const
 
 void ClientState::ApplyBattleInit(const BattleInit& message)
 {
-    battle_ = message;
+    battleInit_ = message;
 
     // 이전 전투의 병력과 효과를 비우고 서버가 보낸 구조물로 채움
     ClearBattleSnapshot();
-    snapshot_.mapId = message.mapId;
+    battle_.mapId = message.mapId;
     for (const StructureInitInfo& structure : message.structures)
-        if (structure.type <= kInfernoType) snapshot_.structures.push_back(structure);
+        if (structure.type <= kInfernoType) battle_.structures.push_back(structure);
 
     for (const PlayerInitInfo& player : message.players)
-        if (player.playerId == myPlayerId_) mana_ = player.mana;
+        if (player.playerId == myPlayerId_) { mana_.mana = player.mana; mana_.maxMana = player.maxMana; }
 
     // 결과 화면이 파티를 나간 뒤에도 남을 수 있어 진행 상황과 결과는 새 전투에서 교체
     progress_ = BattleProgress{};
@@ -118,7 +118,7 @@ bool ClientState::ApplyUnitCreated(const UnitCreated& message)
         return false;
     }
 
-    std::vector<UnitView>& units = snapshot_.units;
+    std::vector<UnitView>& units = battle_.units;
     const bool exists = std::any_of(units.begin(), units.end(), [&message](const UnitView& unit) { return unit.id == message.unitId; });
     if (exists) return false;
 
@@ -138,7 +138,7 @@ bool ClientState::ApplyUnitCreated(const UnitCreated& message)
 
 void ClientState::ApplyBattleState(const BattleState& message)
 {
-    std::vector<UnitView>& units = snapshot_.units;
+    std::vector<UnitView>& units = battle_.units;
 
     for (const UnitStateInfo& state : message.units) {
         if (state.unitId == 0 || state.unitId > INT_MAX ||
@@ -180,16 +180,16 @@ void ClientState::ApplyBattleState(const BattleState& message)
         units.end());
 
     // 방어타워가 쏜 포탄과 인페르노 빔은 서버 상태로 매번 교체
-    snapshot_.shots.clear();
+    battle_.shots.clear();
     for (const TowerShotInfo& shot : message.shots) {
-        if (snapshot_.shots.size() >= MAX_EFFECTS || shot.x > INT_MAX || shot.y > INT_MAX) break;
-        snapshot_.shots.push_back(shot);
+        if (battle_.shots.size() >= MAX_EFFECTS || shot.x > INT_MAX || shot.y > INT_MAX) break;
+        battle_.shots.push_back(shot);
     }
 
-    snapshot_.beams.clear();
+    battle_.beams.clear();
     for (const InfernoBeamInfo& beam : message.beams) {
-        if (snapshot_.beams.size() >= 50) break;
-        snapshot_.beams.push_back(beam);
+        if (battle_.beams.size() >= 50) break;
+        battle_.beams.push_back(beam);
     }
 
     for (const StructureStateInfo& state : message.structures) {
@@ -198,14 +198,14 @@ void ClientState::ApplyBattleState(const BattleState& message)
             continue;
         }
 
-        for (StructureInitInfo& structure : snapshot_.structures) {
+        for (StructureInitInfo& structure : battle_.structures) {
             if (structure.structureId != state.structureId) continue;
             structure.hp = state.hp;
             structure.maxHp = state.maxHp;
         }
     }
 
-    snapshot_.arrows = message.arrows;
+    battle_.arrows = message.arrows;
 }
 
 void ClientState::AppendChat(const ChatEntry& entry)

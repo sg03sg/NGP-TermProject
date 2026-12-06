@@ -13,10 +13,7 @@ struct LocalPlayer {
 
 	Phase       phase = Phase::WaitingWelcome;
 	std::string nickname;           // 입력한 닉네임 (콘솔 코드 페이지, 화면 출력용)
-	uint32_t    playerId = 0;       // WELCOME으로 받은 내 ID (Joined일 때만 유효)
 	uint32_t    nextRequestId = 1;  // 다음 요청 번호 (0은 서버 방송용이라 1부터 사용)
 
 	uint32_t IssueRequestId() { return nextRequestId++; }
-
-	bool IsMe(uint32_t id) const { return phase == Phase::Joined && id == playerId; }
 };

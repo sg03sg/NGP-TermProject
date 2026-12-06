@@ -300,7 +300,7 @@ void ClientApp::Render()
 		break;
 
 	case ScreenState::Battle:
-		renderer_.DrawBattle(memDC, state_.Snapshot(), state_.Mana(), state_.Shop());
+		renderer_.DrawBattle(memDC, state_.Battle(), state_.Mana(), state_.Shop());
 		renderer_.DrawProgress(memDC, state_.Progress());
 		input_.PaintOverlay(memDC);                    // 병종 선택과 잠금 표시
 		chat_.Draw(memDC, state_.ChatLog());           // 채팅 아이콘과 열린 채팅창
@@ -368,10 +368,9 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 			return;
 		}
 
-		player_.playerId = welcome.playerId;
 		player_.phase = LocalPlayer::Phase::Joined;
 		lobby_.OnWelcome(welcome.playerId);
-		printf("[수신] WELCOME: 내 플레이어 ID = %u\n", player_.playerId);
+		printf("[수신] WELCOME: 내 플레이어 ID = %u\n", welcome.playerId);
 		break;
 	}
 
@@ -471,7 +470,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 			return;
 		}
 
-		if (state_.Screen() != ScreenState::Battle || message.partyId != state_.Battle().partyId)
+		if (state_.Screen() != ScreenState::Battle || message.partyId != state_.BattleInfo().partyId)
 		{
 			return;
 		}
@@ -504,7 +503,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		if (state_.Screen() != ScreenState::Battle ||
-			progress.partyId != state_.Battle().partyId) {
+			progress.partyId != state_.BattleInfo().partyId) {
 			return;
 		}
 
@@ -521,7 +520,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		if (state_.Screen() != ScreenState::Battle ||
-			result.partyId != state_.Battle().partyId) {
+			result.partyId != state_.BattleInfo().partyId) {
 			return;
 		}
 
@@ -543,7 +542,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		if (state_.Screen() != ScreenState::Battle ||
-			message.partyId != state_.Battle().partyId) {
+			message.partyId != state_.BattleInfo().partyId) {
 			return;
 		}
 
@@ -566,7 +565,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		if (state_.Screen() != ScreenState::Battle ||
-			message.partyId != state_.Battle().partyId) {
+			message.partyId != state_.BattleInfo().partyId) {
 			return;
 		}
 
@@ -601,7 +600,7 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		}
 
 		if (state_.Screen() != ScreenState::Result ||
-			reply.partyId != state_.Battle().partyId) {
+			reply.partyId != state_.BattleInfo().partyId) {
 			return;
 		}
 

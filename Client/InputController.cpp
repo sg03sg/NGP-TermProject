@@ -111,7 +111,7 @@ void InputController::OnImeComposition(const std::wstring& result, const std::ws
 
 bool InputController::IsUnitLocked(UnitType type) const
 {
-    const int stageIdx = static_cast<int>(lobby_.State().Snapshot().mapId) - 1;
+    const int stageIdx = static_cast<int>(lobby_.State().Battle().mapId) - 1;
     const int unitIdx = static_cast<int>(type);
     if (stageIdx < 0 || stageIdx >= 3) return false;
     if (unitIdx < 0 || unitIdx >= kUnitSlotCount) return false;
@@ -238,7 +238,7 @@ void InputController::OnBattleClick(const POINT& point)
 
     // 구조물 위에는 소환하지 않음
     if (!IsInsideSpawnArea(point.x, point.y)) return;
-    if (IsOnStructure(lobby_.State().Snapshot(), point)) return;
+    if (IsOnStructure(lobby_.State().Battle(), point)) return;
 
     // 이전 스테이지에서 고른 병종이 이번 스테이지에서 잠겨 있으면 바바리안으로 되돌리고, 잠긴 병종은 소환하지 않음
     NormalizeSelection();
