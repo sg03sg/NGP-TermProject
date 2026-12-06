@@ -346,24 +346,6 @@ Packet PacketCodec::Encode(const AbortVoteResult& message, uint32_t requestId)
     return BuildPacket(MessageType::ABORT_VOTE_RESULT, requestId, payload);
 }
 
-// 좌표 테스트 =======================================================================
-
-Packet PacketCodec::Encode(const MarkerRequest& message, uint32_t requestId)
-{
-    Packet payload;
-    WriteFields(payload, message.x, message.y);
-
-    return BuildPacket(MessageType::MARKER_REQUEST, requestId, payload);
-}
-
-Packet PacketCodec::Encode(const MarkerPlaced& message, uint32_t requestId)
-{
-    Packet payload;
-    WriteFields(payload, message.senderId, message.x, message.y);
-
-    return BuildPacket(MessageType::MARKER_PLACED, requestId, payload);
-}
-
 // DECODE 부분 
 
 namespace {
@@ -631,18 +613,6 @@ namespace {
         return reader.ReadFields(message.partyId, message.aborted, message.stopVotes, message.totalVoters);
     }
 
-    // 좌표 테스트 =======================================================================
-
-    bool Deserialize(PacketReader& reader, MarkerRequest& message)
-    {
-        return reader.ReadFields(message.x, message.y);
-    }
-
-    bool Deserialize(PacketReader& reader, MarkerPlaced& message)
-    {
-        return reader.ReadFields(message.senderId, message.x, message.y);
-    }
-
     // 모든 Decode가 공유하는 헤더 검사와 본문 복원
 
     template <typename Body>
@@ -819,16 +789,4 @@ bool PacketCodec::Decode(const Packet& packet, AbortVoteCast& out, PacketHeader*
 bool PacketCodec::Decode(const Packet& packet, AbortVoteResult& out, PacketHeader* header)
 {
     return DecodePacket(packet, MessageType::ABORT_VOTE_RESULT, out, header);
-}
-
-// 좌표 테스트 =======================================================================
-
-bool PacketCodec::Decode(const Packet& packet, MarkerRequest& out, PacketHeader* header)
-{
-    return DecodePacket(packet, MessageType::MARKER_REQUEST, out, header);
-}
-
-bool PacketCodec::Decode(const Packet& packet, MarkerPlaced& out, PacketHeader* header)
-{
-    return DecodePacket(packet, MessageType::MARKER_PLACED, out, header);
 }

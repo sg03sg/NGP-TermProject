@@ -55,9 +55,6 @@ private:
     void HandleLeaveDuringBattle(PartyId partyId, PlayerId leaverId);   // 전투 중 이탈: 남은 파티원으로 새 투표 시작
     void ResolveAbortVote(PartyId partyId);                    // 집계가 확정되면 ABORT_VOTE_RESULT 전송, 가결이면 전투 정리와 대기실 복귀
 
-    // 좌표 테스트
-    void HandleMarker(const Command& cmd);
-
 public:
     explicit CommandDispatcher(GameServer& server);
 

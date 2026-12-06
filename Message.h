@@ -240,16 +240,3 @@ struct AbortVoteResult {
 	uint8_t stopVotes = 0;
 	uint8_t totalVoters = 0;
 };
-
-// 좌표 테스트용 구조체 ===================================================================
-
-struct MarkerRequest {
-	uint32_t x = 0;
-	uint32_t y = 0;
-};
-
-struct MarkerPlaced {
-	uint32_t senderId = 0;
-	uint32_t x = 0;
-	uint32_t y = 0;
-};

@@ -37,19 +37,6 @@ namespace {
 		return client.QueuePacket(reinterpret_cast<const char*>(packet.data()), (int)packet.size());
 	}
 
-	bool SendMarker(NetworkClient& client, LocalPlayer& player, uint32_t x, uint32_t y)
-	{
-		MarkerRequest marker;
-		marker.x = x;
-		marker.y = y;
-
-		uint32_t requestId = player.IssueRequestId();
-		if (!SendPacket(client, PacketCodec::Encode(marker, requestId))) return false;
-
-		printf("[송신] MARKER_REQUEST (%u, %u) 요청번호 %u\n", x, y, requestId);
-		return true;
-	}
-
 	// 패킷 헤더의 messageType
 	uint16_t MessageTypeOf(const PacketCodec::Packet& packet)
 	{
@@ -385,20 +372,9 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 		player_.phase = LocalPlayer::Phase::Joined;
 		lobby_.OnWelcome(welcome.playerId);
 		printf("[수신] WELCOME: 내 플레이어 ID = %u\n", player_.playerId);
-		printf("좌표를 \"x y\" 형식으로 입력하면 서버로 전송합니다. 예: 3 4\n");
 		break;
 	}
 
-	case MessageType::MARKER_PLACED: {
-		MarkerPlaced placed;
-		if (!PacketCodec::Decode(packet, placed)) {
-			printf("[오류] MARKER_PLACED 해석 실패\n");
-			return;
-		}
-		printf("[수신] MARKER_PLACED: 플레이어 %u%s -> (%u, %u)\n",
-			placed.senderId, player_.IsMe(placed.senderId) ? "(나)" : "", placed.x, placed.y);
-		break;
-	}
 	case MessageType::BATTLE_INIT: {
 		BattleInit message;
 
@@ -750,24 +726,10 @@ void ClientApp::HandleInputLine(const char* line)
 		return;
 	}
 
-	// 기존 좌표 마커 테스트
-	std::istringstream coordinates(line);
-	long long x, y;
-	std::string extra;
-
-	if (!(coordinates >> x >> y) || (coordinates >> extra) ||
-		x < 0 || y < 0 || x > UINT32_MAX || y > UINT32_MAX) {
-		printf("명령: join 1 / start / x y / q\n");
-		return;
-	}
-
-	if (!SendMarker(net_, player_,
-		static_cast<uint32_t>(x), static_cast<uint32_t>(y))) {
-		printf("[오류] 좌표 전송 실패\n");
-	}
+	printf("명령: join 1 / start / spawn 병종 x y / q\n");
 }
 
-// 콘솔 창에서 한 줄씩 입력받아 "x y"는 좌표 전송, "q"는 종료
+// 콘솔 창에서 한 줄씩 입력받아 명령으로 처리, "q"는 종료
 void ClientApp::ReadConsoleKeys()
 {
 	while (_kbhit()) {

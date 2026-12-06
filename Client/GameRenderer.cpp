@@ -277,17 +277,6 @@ void GameRenderer::DrawShop(HDC hdc, const ShopState& shop)
     RestoreDC(hdc, saved);
 }
 
-void GameRenderer::DrawMarker(HDC hdc, POINT pos)
-{
-    constexpr int kRadius = 6;
-
-    const int saved = SaveDC(hdc);
-    SelectObject(hdc, GetStockObject(DC_BRUSH));
-    SetDCBrushColor(hdc, RGB(255, 0, 0));
-    Ellipse(hdc, pos.x - kRadius, pos.y - kRadius, pos.x + kRadius, pos.y + kRadius);
-    RestoreDC(hdc, saved);
-}
-
 void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, int mana, const ShopState& shop)
 {
     const int saved = SaveDC(hdc);

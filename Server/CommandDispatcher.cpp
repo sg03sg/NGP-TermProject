@@ -207,7 +207,6 @@ void CommandDispatcher::DispatchPacket(const Command& cmd)
     case MessageType::SHOP_REQUEST:     HandleShopRequest(cmd);     break;
     case MessageType::SPAWN_REQUEST:    HandleSpawn(cmd);           break;
     case MessageType::ABORT_VOTE_CAST:  HandleVoteCast(cmd);   break;
-    case MessageType::MARKER_REQUEST:   HandleMarker(cmd);   break;
 
     default:
         // 서버가 보내는 종류이거나 정의되지 않은 종류
@@ -670,33 +669,6 @@ void CommandDispatcher::UpdateAbortVotes(uint32_t dtMs)
 
     // 시간이 만료되면 응답하지 않은 사람은 재개로 보고 집계
     for (PartyId partyId : expired) ResolveAbortVote(partyId);
-}
-
-void CommandDispatcher::HandleMarker(const Command& cmd)
-{
-    MarkerRequest req;
-    PacketHeader header;
-    if (!PacketCodec::Decode(cmd.packet, req, &header)) {
-        std::cout << "[CommandDispatcher] 세션 " << cmd.sessionId << ": MARKER_REQUEST 디코딩 실패" << std::endl;
-        return;
-    }
-
-    // HELLO 전이면 세션 번호를 발신자로 쓴다 (통합 테스트용)
-    const PlayerId pid = PlayerOf(cmd.sessionId);
-    MarkerPlaced placed;
-    placed.senderId = pid != kInvalidPlayerId ? pid : static_cast<uint32_t>(cmd.sessionId);
-    placed.x = req.x;
-    placed.y = req.y;
-    const PacketCodec::Packet packet = PacketCodec::Encode(placed, 0);
-
-    // 파티가 있으면 파티원 전체, 없으면 접속 중인 모두에게 보낸다 (보낸 사람 포함)
-    PartyManager& parties = server_.GetPartyManager();
-    if (pid != kInvalidPlayerId && parties.IsInParty(pid)) {
-        SendToPlayers(parties.MembersOf(parties.PartyOf(pid)), packet);
-    }
-    else {
-        SendToSessions(server_.GetSessionManager().GetSessionIds(), packet);
-    }
 }
 
 void CommandDispatcher::HandleStartGame(const Command& cmd)

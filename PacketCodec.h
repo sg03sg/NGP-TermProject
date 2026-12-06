@@ -53,10 +53,6 @@ public:
     static Packet Encode(const AbortVoteCast& message, uint32_t requestId = 0);
     static Packet Encode(const AbortVoteResult& message, uint32_t requestId = 0);
 
-    // 좌표 테스트
-    static Packet Encode(const MarkerRequest& message, uint32_t requestId = 0);
-    static Packet Encode(const MarkerPlaced& message, uint32_t requestId = 0);
-
     // ==============================================================================================
     // 디코드 
     // ==============================================================================================
@@ -97,8 +93,4 @@ public:
     static bool Decode(const Packet& packet, AbortVoteStart& out, PacketHeader* header = nullptr);
     static bool Decode(const Packet& packet, AbortVoteCast& out, PacketHeader* header = nullptr);
     static bool Decode(const Packet& packet, AbortVoteResult& out, PacketHeader* header = nullptr);
-
-    // 좌표 테스트
-    static bool Decode(const Packet& packet, MarkerRequest& out, PacketHeader* header = nullptr);
-    static bool Decode(const Packet& packet, MarkerPlaced& out, PacketHeader* header = nullptr);
 };
