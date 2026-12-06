@@ -33,8 +33,7 @@ namespace {
 
 	bool SendPacket(NetworkClient& client, const PacketCodec::Packet& packet)
 	{
-		if (packet.empty()) return false;
-		return client.QueuePacket(reinterpret_cast<const char*>(packet.data()), (int)packet.size());
+		return client.QueuePacket(packet);
 	}
 
 	// 패킷 헤더의 messageType
@@ -134,7 +133,6 @@ bool ClientApp::CreateMainWindow(HINSTANCE hInst)
 LRESULT CALLBACK ClientApp::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	if (message == WM_DESTROY) {
-		GameFramework::KillTimer(IDT_LOADING_TIMER);
 		PostQuitMessage(0);
 		return 0;
 	}
@@ -229,51 +227,63 @@ bool ClientApp::SubmitNickname(const std::wstring& nickname)
 	printf("[송신] HELLO 닉네임=%s (UTF-8 %zu바이트) 요청번호 %u\n", player_.nickname.c_str(), hello.name.size(), helloId);
 	printf("WELCOME을 기다리는 중... (창을 닫거나 콘솔에서 q 입력 시 종료)\n");
 
-	GameFramework::StartTimer(IDT_LOADING_TIMER, 100, false);
+	loadingActive_ = true;
+	loadingElapsed_ = 0.0;
 	return true;
 }
 
-// 수신 큐의 바이트를 PacketBuffer에 넣고 완성된 패킷 처리
+// 네트워크 스레드가 넘겨준 완성된 패킷과 연결 종료 알림 처리
 bool ClientApp::ProcessNetworkEvents()
 {
-	std::vector<char> data;
-	while (net_.PollReceived(data))
-		packetBuffer_.Append(reinterpret_cast<const uint8_t*>(data.data()), data.size());
-
-	PacketCodec::Packet packet;
-	for (;;) {
-		ExtractResult result = packetBuffer_.TryExtractPacket(packet);
-		if (result == ExtractResult::Ready) {
-			HandlePacket(packet);
+	while (std::optional<NetworkEvent> next = net_.PollEvent()) {
+		const NetworkEvent& event = *next;
+		if (event.type == NetworkEvent::Type::Packet) {
+			HandlePacket(event.packet);
 			continue;
 		}
+
+		connectionClosed_ = true;
 		screen_ = state_.Screen();
-		return result != ExtractResult::InvalidLength;
+		if (event.reason == NetworkEvent::CloseReason::InvalidLength) {
+			printf("[오류] 잘못된 길이의 패킷을 받아 연결을 끊습니다.\n");
+			return false;
+		}
+		if (event.reason == NetworkEvent::CloseReason::SocketError)
+			err_display(event.error);
+		else
+			printf("서버가 연결을 종료했습니다.\n");
+		return true;
 	}
+
+	screen_ = state_.Screen();
+	return true;
 }
 
-// 게임 루프에서 네트워크 수신, 콘솔 좌표 입력 처리
-void ClientApp::Update(double)
+// 게임 루프에서 네트워크 수신, 로딩 막대 갱신, 콘솔 명령 처리
+void ClientApp::Update(double frameTime)
 {
-	if (!ProcessNetworkEvents()) {
-		printf("[오류] 잘못된 길이의 패킷을 받아 연결을 끊습니다.\n");
+	if (!ProcessNetworkEvents() || connectionClosed_) {
 		GameFramework::Quit();
 		return;
 	}
 
-	if (!net_.IsConnected()) {
-		GameFramework::Quit();
-		return;
-	}
+	UpdateLoading(frameTime);
 
 	// 기존 콘솔 명령도 계속 사용 가능
 	ReadConsoleKeys();
 }
 
-void ClientApp::OnTimer(int timerId)
+// 로딩 막대를 일정 시간마다 한 칸씩 진행하고 화면을 다시 그리게 함
+void ClientApp::UpdateLoading(double frameTime)
 {
-	if (timerId == IDT_LOADING_TIMER && state_.AdvanceLoading())
-		GameFramework::KillTimer(IDT_LOADING_TIMER);
+	if (!loadingActive_) return;
+
+	loadingElapsed_ += frameTime;
+	while (loadingActive_ && loadingElapsed_ >= kLoadingStepSeconds) {
+		loadingElapsed_ -= kLoadingStepSeconds;
+		if (state_.AdvanceLoading()) loadingActive_ = false;
+		Invalidate();
+	}
 }
 
 void ClientApp::Render()
@@ -333,15 +343,6 @@ void ClientApp::Shutdown()
 	if (IsWindow(hWnd_)) {
 		SetWindowLongPtr(hWnd_, GWLP_USERDATA, 0);
 		DestroyWindow(hWnd_);
-	}
-
-	if (!net_.IsConnected()) {
-		ProcessNetworkEvents();     // 끊기기 직전에 도착한 패킷 처리
-
-		if (net_.LastError() == 0)
-			printf("서버가 연결을 종료했습니다.\n");
-		else
-			err_display(net_.LastError());
 	}
 
 	net_.Disconnect();

@@ -1,7 +1,6 @@
 ﻿#pragma once
 #include "NetworkClient.h"      // winsock2는 windows.h보다 먼저 포함
 #include "../GameFramework.h"
-#include "../PacketBuffer.h"
 #include "../PacketCodec.h"
 #include "ChatUI.h"
 #include "ClientState.h"
@@ -21,12 +20,11 @@ public:
     ClientApp& operator=(const ClientApp&) = delete;
 
     bool Initialize();             // 창·자원·통신 준비
-    bool ProcessNetworkEvents();   // 받은 패킷을 상태에 반영, 길이가 잘못된 패킷이면 false
-    void Update(double frameTime) override;   // 수신 처리와 콘솔 입력
+    bool ProcessNetworkEvents();   // 받은 패킷과 연결 종료 알림 처리, 길이가 잘못된 패킷이면 false
+    void Update(double frameTime) override;   // 수신 처리, 로딩 막대 갱신, 콘솔 입력
     void Render();                 // WM_PAINT에서 현재 화면에 맞춰 렌더러 호출
     void Shutdown();               // 통신 종료 후 자원 해제
 
-    void OnTimer(int timerId) override;
     HWND Window() const { return hWnd_; }
 
 private:
@@ -39,6 +37,7 @@ private:
     void HandlePacket(const PacketCodec::Packet& packet);
     void HandleInputLine(const char* line);              // 콘솔 명령 처리
     void ReadConsoleKeys();
+    void UpdateLoading(double frameTime);                // 로딩 막대 진행
 
     std::string    serverIp_;
     unsigned short port_;
@@ -49,7 +48,11 @@ private:
     ScreenState   screen_ = ScreenState::Loading;      // 현재 화면 단계
 
     LocalPlayer  player_;
-    PacketBuffer packetBuffer_;
+    bool         connectionClosed_ = false;            // 연결 종료 알림을 받았는지
+
+    static constexpr double kLoadingStepSeconds = 0.1;   // 로딩 막대가 한 칸 진행하는 간격
+    bool   loadingActive_ = false;                       // 로딩 막대가 진행 중인지
+    double loadingElapsed_ = 0.0;                        // 마지막 진행 뒤 지난 시간
 
     LobbyScreen     lobby_;
     ChatUI          chat_;
