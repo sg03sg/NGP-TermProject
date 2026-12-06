@@ -38,6 +38,7 @@ private:
     void HandleInputLine(const char* line);              // 콘솔 명령 처리
     void ReadConsoleKeys();
     void UpdateLoading(double frameTime);                // 로딩 막대 진행
+    void UpdateSound();                                  // 화면 단계에 맞는 소리로 전환
 
     std::string    serverIp_;
     unsigned short port_;

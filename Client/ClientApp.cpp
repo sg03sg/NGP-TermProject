@@ -268,9 +268,33 @@ void ClientApp::Update(double frameTime)
 	}
 
 	UpdateLoading(frameTime);
+	UpdateSound();
 
 	// 기존 콘솔 명령도 계속 사용 가능
 	ReadConsoleKeys();
+}
+
+// 화면 단계에 맞는 소리로 전환, 상점과 결과 화면은 이전 소리를 이어서 재생
+void ClientApp::UpdateSound()
+{
+	switch (state_.Screen()) {
+	case ScreenState::Loading:
+		if (loadingActive_) renderer_.SwitchSound(Sound::Loading);
+		break;
+
+	case ScreenState::Connecting:
+	case ScreenState::Lobby:
+	case ScreenState::PartyWaiting:
+		renderer_.SwitchSound(Sound::Menu);
+		break;
+
+	case ScreenState::Battle:
+		renderer_.SwitchSound(Sound::Battle);
+		break;
+
+	default:
+		break;
+	}
 }
 
 // 로딩 막대를 일정 시간마다 한 칸씩 진행하고 화면을 다시 그리게 함

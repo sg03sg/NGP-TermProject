@@ -10,7 +10,15 @@ struct Image {
     BITMAP  info{};
 };
 
-// 게임 화면 이미지의 로드와 해제, 소리 자원은 아직 없음
+// 실행 파일에 포함된 소리 자원의 종류
+enum class Sound {
+    None,      // 재생 안 함
+    Loading,   // 로딩 소리, 한 번 재생
+    Menu,      // 로비와 파티 대기창의 배경음, 반복 재생
+    Battle     // 전투 배경음, 반복 재생
+};
+
+// 게임 화면 이미지와 소리의 로드, 재생, 해제
 class ResourceManager {
 public:
     ResourceManager() = default;
@@ -21,6 +29,7 @@ public:
 
     bool Load(HINSTANCE hInst);
     void Release();
+    void Play(Sound sound);   // 이전 소리를 멈추고 새 소리 재생, 이미 재생 중인 소리면 그대로 둠
 
     // 로딩·메뉴·상점·결과
     Image logo, menuBackground, door, shopBackground, shopBarbarian, shopArcher, shopGiant, victory, defeat;
@@ -34,7 +43,9 @@ public:
 private:
     template <typename Fn> void ForEach(Fn fn);   // 모든 그림에 같은 작업 적용
 
-    bool loaded_ = false;
+    bool      loaded_ = false;
+    HINSTANCE hInst_ = nullptr;      // 소리 자원을 가진 모듈
+    Sound     playing_ = Sound::None;   // 재생 중인 소리
 };
 
 // 클라이언트 화면 그리기 담당, 상태는 인자로 받아 읽기만 함
@@ -42,6 +53,7 @@ class GameRenderer {
 public:
     bool Initialize(HINSTANCE hInst) { return resources_.Load(hInst); }
     void Shutdown() { resources_.Release(); }
+    void SwitchSound(Sound sound) { resources_.Play(sound); }   // 화면 단계에 맞는 소리로 전환
     void SetVoteWindow(PartyUI* voteWindow) { voteWindow_ = voteWindow; }   // 투표창 이미지를 가진 PartyUI 등록
 
     void DrawLoading(HDC hdc, int progress);                               // 로딩 화면

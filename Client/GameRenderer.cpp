@@ -4,8 +4,10 @@
 #include "PartyUI.h"
 #include "../resource.h"
 #include <tchar.h>
+#include <mmsystem.h>
 
 #pragma comment(lib, "msimg32.lib")
+#pragma comment(lib, "winmm.lib")
 
 namespace {
     constexpr int kStructureDrawSize = 64;
@@ -130,6 +132,8 @@ bool ResourceManager::Load(HINSTANCE hInst)
 {
     if (loaded_) return true;
 
+    hInst_ = hInst;
+
     const auto load = [hInst](Image& image, int resourceId) {
         image.handle = static_cast<HBITMAP>(LoadImage(hInst, MAKEINTRESOURCE(resourceId), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
         if (image.handle) GetObject(image.handle, sizeof(BITMAP), &image.info);
@@ -173,9 +177,33 @@ bool ResourceManager::Load(HINSTANCE hInst)
     return true;
 }
 
+void ResourceManager::Play(Sound sound)
+{
+    if (sound == playing_) return;
+    playing_ = sound;
+
+    PlaySound(NULL, NULL, 0);   // 이전 소리 정지
+
+    switch (sound) {
+    case Sound::Loading:
+        PlaySound(MAKEINTRESOURCE(IDR_WAVE1), hInst_, SND_RESOURCE | SND_ASYNC);
+        break;
+    case Sound::Menu:
+        PlaySound(MAKEINTRESOURCE(IDR_WAVE2), hInst_, SND_RESOURCE | SND_ASYNC | SND_LOOP);
+        break;
+    case Sound::Battle:
+        PlaySound(MAKEINTRESOURCE(IDR_WAVE3), hInst_, SND_RESOURCE | SND_ASYNC | SND_LOOP);
+        break;
+    case Sound::None:
+        break;
+    }
+}
+
 void ResourceManager::Release()
 {
     if (!loaded_) return;
+
+    Play(Sound::None);
 
     ForEach([](Image& image) {
         if (image.handle) DeleteObject(image.handle);
