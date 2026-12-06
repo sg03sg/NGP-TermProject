@@ -2,7 +2,7 @@
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
 #include "../resource.h"
-#include "ClientLayout.h"
+#include "ClientMapPos.h"
 #include <algorithm>
 #include <cstdio>
 

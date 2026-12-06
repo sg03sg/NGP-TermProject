@@ -1,5 +1,5 @@
 ﻿#include "GameRenderer.h"
-#include "ClientLayout.h"
+#include "ClientMapPos.h"
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
 #include "../resource.h"

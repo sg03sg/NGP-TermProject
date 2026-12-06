@@ -1,7 +1,7 @@
 ﻿#include "InputController.h"
 #include "LobbyUiCommon.h"
 #include "../resource.h"
-#include "ClientLayout.h"
+#include "ClientMapPos.h"
 #include <cstdio>
 
 namespace {
