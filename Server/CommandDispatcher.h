@@ -50,7 +50,8 @@ private:
     // 전투
     void HandleSpawn(const Command& cmd);
     void HandleVoteCast(const Command& cmd);
-    void StartAbortVote(PartyId partyId, PlayerId leaverId);   // 남은 파티원에게 ABORT_VOTE_START 전송, 20초 타이머 시작
+    bool StartAbortVote(PartyId partyId, PlayerId leaverId, AbortVoteReason reason = AbortVoteReason::Leave);   // 남은 파티원에게 ABORT_VOTE_START 전송, 20초 타이머 시작, 시작하지 못하면 false
+    bool HandleSurrenderRequest(PartyId partyId, PlayerId requesterId);   // 채팅 "/항복": 전투 중이면 투표를 시작하고 요청자의 중단 1표를 넣음, 전투 중이 아니면 false
     void SendAbortVoteStart(PartyId partyId);                  // 진행 중인 투표의 현재 내용(남은 시간·필요 찬성 수·인원)을 파티원에게 전송
     void HandleLeaveDuringBattle(PartyId partyId, PlayerId leaverId);   // 전투 중 이탈: 남은 파티원으로 새 투표 시작
     void ResolveAbortVote(PartyId partyId);                    // 집계가 확정되면 ABORT_VOTE_RESULT 전송, 가결이면 전투 정리와 대기실 복귀

@@ -325,7 +325,7 @@ Packet PacketCodec::Encode(const ReturnLobby& message, uint32_t requestId)
 Packet PacketCodec::Encode(const AbortVoteStart& message, uint32_t requestId)
 {
     Packet payload;
-    WriteFields(payload, message.partyId, message.leaverId, message.voteSeconds, message.requestedVotes, message.totalVoters);
+    WriteFields(payload, message.partyId, message.leaverId, message.voteSeconds, message.requestedVotes, message.totalVoters, message.reason);
 
     return BuildPacket(MessageType::ABORT_VOTE_START, requestId, payload);
 }
@@ -600,7 +600,7 @@ namespace {
 
     bool Deserialize(PacketReader& reader, AbortVoteStart& message)
     {
-        return reader.ReadFields(message.partyId, message.leaverId, message.voteSeconds, message.requestedVotes, message.totalVoters);
+        return reader.ReadFields(message.partyId, message.leaverId, message.voteSeconds, message.requestedVotes, message.totalVoters, message.reason);
     }
 
     bool Deserialize(PacketReader& reader, AbortVoteCast& message)

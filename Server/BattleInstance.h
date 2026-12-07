@@ -78,6 +78,7 @@ struct Structure {              // townHall_ : 핵심 구조물
 struct AbortVote {              // vote_ : 중단 투표 진행 상태
     bool                  active = false;
     PlayerId              leaverId = 0;
+    AbortVoteReason       reason = AbortVoteReason::Leave;
     uint32_t              remainingMs = 0;
     std::vector<PlayerId> voters;
     std::vector<PlayerId> stopVotes;
@@ -157,7 +158,8 @@ public:
     void Update(uint32_t dtMs);                                                    // 이동·공격·피해 계산
     void RemoveDeadEntities();                                                     // 순서를 지키며 제거
     void CheckResult();                                                            // 종료 조건 판정
-    bool StartAbortVote(PlayerId leaverId, const std::vector<PlayerId>& voters);   // 20초 투표 시작 (voters: 남은 파티원)
+    bool StartAbortVote(PlayerId leaverId, const std::vector<PlayerId>& voters,
+                        AbortVoteReason reason = AbortVoteReason::Leave);          // 20초 투표 시작 (voters: 남은 파티원)
     void UpdateVote(uint32_t dtMs);                                                // 투표 남은 시간 감소
     bool IsVoteActive() const { return vote_.active; }
     bool IsVoteExpired() const;                                                    // 진행 중이고 시간이 다 됨

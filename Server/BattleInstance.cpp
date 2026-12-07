@@ -902,7 +902,7 @@ namespace {
     constexpr uint32_t kAbortVoteMs = 20000;   // 투표 제한 시간 20초
 }
 
-bool BattleInstance::StartAbortVote(PlayerId leaverId, const std::vector<PlayerId>& voters)
+bool BattleInstance::StartAbortVote(PlayerId leaverId, const std::vector<PlayerId>& voters, AbortVoteReason reason)
 {
     // 투표할 사람이 없거나 이미 끝난 전투면 시작하지 않음.
     if (voters.empty() || result_.finished) return false;
@@ -911,6 +911,7 @@ bool BattleInstance::StartAbortVote(PlayerId leaverId, const std::vector<PlayerI
     vote_ = AbortVote{};
     vote_.active = true;
     vote_.leaverId = leaverId;
+    vote_.reason = reason;
     vote_.remainingMs = kAbortVoteMs;
     vote_.voters = voters;
     return true;
@@ -940,6 +941,7 @@ AbortVoteStart BattleInstance::BuildAbortVoteStart() const
     message.voteSeconds = static_cast<uint16_t>((vote_.remainingMs + 999) / 1000);
     message.totalVoters = static_cast<uint8_t>(vote_.voters.size());
     message.requestedVotes = static_cast<uint8_t>(vote_.voters.size() / 2 + 1);   // 과반
+    message.reason = static_cast<uint8_t>(vote_.reason);
     return message;
 }
 

@@ -19,6 +19,13 @@ namespace {
             << " 수신 " << cmd.packet.size() << "바이트, 처리 함수 미구현" << std::endl;
     }
 
+    // 전투 중단 투표를 시작하는 채팅 명령 "/항복", 정확히 일치할 때만 인정
+    // 클라이언트가 UTF-8로 보내므로 u8 리터럴로 비교, C++20 이상에서는 char8_t라서 변환 필요
+    bool IsSurrenderCommand(const std::string& text)
+    {
+        return text == u8"/항복";
+    }
+
     // 채팅 본문 내용 검사: 비어 있지 않고, 올바른 UTF-8이고, 제어 문자가 없어야 함
     // 길이 한도와 도배 검사는 Party::AppendChat이 한다.
     bool IsValidChatText(const std::string& text)
@@ -291,6 +298,9 @@ void CommandDispatcher::HandleChatSend(const Command& cmd)
     Party* party = parties.GetParty(partyId);
     if (!party) return;
 
+    // "/항복"은 채팅 내역에 저장하거나 방송하지 않고 중단 투표 요청으로 처리, 전투 중이 아니면 일반 채팅
+    if (IsSurrenderCommand(request.text) && HandleSurrenderRequest(partyId, pid)) return;
+
     // 길이와 도배를 검사하고 파티의 채팅 내역에 저장
     const ChatResult result = party->AppendChat(pid, request.text);
     if (result == ChatResult::Blocked) {
@@ -554,17 +564,42 @@ void CommandDispatcher::HandleVoteCast(const Command& cmd)
     ResolveAbortVote(partyId);   // 마지막 응답이면 바로 확정
 }
 
-void CommandDispatcher::StartAbortVote(PartyId partyId, PlayerId leaverId)
+bool CommandDispatcher::StartAbortVote(PartyId partyId, PlayerId leaverId, AbortVoteReason reason)
 {
     const Party* party = server_.GetPartyManager().GetParty(partyId);
     BattleInstance* battle = server_.FindBattle(partyId);
 
     // 마지막 사람이 나가 파티가 사라졌다면 투표할 사람이 없음. 남은 전투는 BattleManager가 정리
-    if (!party || party->IsEmpty() || !battle) return;
+    if (!party || party->IsEmpty() || !battle) return false;
 
-    if (!battle->StartAbortVote(leaverId, party->Members())) return;
+    if (!battle->StartAbortVote(leaverId, party->Members(), reason)) return false;
 
     SendAbortVoteStart(partyId);
+    return true;
+}
+
+bool CommandDispatcher::HandleSurrenderRequest(PartyId partyId, PlayerId requesterId)
+{
+    const Party* party = server_.GetPartyManager().GetParty(partyId);
+    BattleInstance* battle = server_.FindBattle(partyId);
+    if (!party || party->Status() != PartyStatus::Running || !battle) return false;
+
+    // 이미 진행 중인 투표를 새로 시작하면 시간과 표가 초기화되므로 요청만 무시
+    if (battle->IsVoteActive()) {
+        std::cout << "[ABORT_VOTE] partyId=" << partyId << " playerId=" << requesterId
+            << " 이미 투표가 진행 중이어서 /항복 무시" << std::endl;
+        return true;
+    }
+
+    if (!StartAbortVote(partyId, requesterId, AbortVoteReason::Request)) return true;
+
+    std::cout << "[ABORT_VOTE] partyId=" << partyId << " playerId=" << requesterId
+        << " /항복으로 중단 투표 시작" << std::endl;
+
+    // 요청한 사람은 중단에 찬성한 것으로 보고 한 표를 넣음, 혼자라면 바로 확정
+    battle->CastVote(requesterId, true);
+    ResolveAbortVote(partyId);
+    return true;
 }
 
 void CommandDispatcher::SendAbortVoteStart(PartyId partyId)

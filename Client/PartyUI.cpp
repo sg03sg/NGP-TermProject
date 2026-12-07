@@ -120,7 +120,7 @@ void PartyUI::DrawVote(HDC hdc, const VoteState& vote)
     LoadBitmaps();
     DrawTransparentBitmap(hdc, voteBitmap_, kVoteLeft, kVoteTop);
 
-    const std::wstring leaver = Utf8ToWide(vote.leaverName) + L" 님이 전투에서 나갔습니다";
+    const std::wstring leaver = Utf8ToWide(vote.leaverName) + (vote.requested ? L" 님이 중단을 요청했습니다" : L" 님이 전투에서 나갔습니다");
     const std::wstring question = !vote.voted ? L"전투를 중단할까요?" : vote.choseStop ? L"중단에 투표했습니다" : L"재개에 투표했습니다";
     const std::wstring rule = std::to_wstring(vote.totalVoters) + L"명 중 " + std::to_wstring(vote.requestedVotes) + L"명 이상 찬성하면 중단";
 

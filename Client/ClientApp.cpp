@@ -572,9 +572,10 @@ void ClientApp::HandlePacket(const PacketCodec::Packet& packet)
 			return;
 		}
 
-		printf("[수신] ABORT_VOTE_START partyId=%u leaverId=%u seconds=%u requested=%u voters=%u\n",
+		printf("[수신] ABORT_VOTE_START partyId=%u leaverId=%u reason=%u seconds=%u requested=%u voters=%u\n",
 			message.partyId,
 			message.leaverId,
+			static_cast<unsigned>(message.reason),
 			static_cast<unsigned>(message.voteSeconds),
 			static_cast<unsigned>(message.requestedVotes),
 			static_cast<unsigned>(message.totalVoters));

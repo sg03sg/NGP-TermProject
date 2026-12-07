@@ -38,7 +38,8 @@ struct VoteState {
     bool        voted = false;        // 내 응답 전송 여부
     bool        choseStop = false;    // 내가 고른 응답이 중단인지 여부
     uint32_t    partyId = 0;
-    std::string leaverName;           // 나간 사람 이름, UTF-8
+    bool        requested = false;    // 이탈이 아니라 파티원의 중단 요청으로 시작된 투표 여부
+    std::string leaverName;           // 나간 사람 또는 중단을 요청한 사람 이름, UTF-8
     uint8_t     requestedVotes = 0;   // 중단에 필요한 찬성 수
     uint8_t     totalVoters = 0;      // 투표 인원
     uint16_t    voteSeconds = 0;      // 투표 제한 시간, 남은 시간 막대의 기준

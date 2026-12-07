@@ -221,12 +221,18 @@ struct ReturnLobby {
 
 // 중단 투표 관련 구조체 =================================================================
 
+enum class AbortVoteReason : uint8_t {
+	Leave = 0,     // 전투 중 이탈
+	Request = 1    // 파티원의 중단 요청
+};
+
 struct AbortVoteStart {
 	uint32_t partyId = 0;
-	uint32_t leaverId = 0;
+	uint32_t leaverId = 0;    // 이탈한 사람 또는 중단을 요청한 사람
 	uint16_t voteSeconds = 0;
 	uint8_t requestedVotes = 0;
 	uint8_t totalVoters = 0;
+	uint8_t reason = 0;       // AbortVoteReason
 };
 
 struct AbortVoteCast {

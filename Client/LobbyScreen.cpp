@@ -201,6 +201,11 @@ void LobbyScreen::OnAbortVoteStart(const AbortVoteStart& message)
     VoteState vote;   // 투표 중에 이탈이 또 생기면 새 투표로 교체
     vote.active = true;
     vote.partyId = message.partyId;
+    vote.requested = message.reason == static_cast<uint8_t>(AbortVoteReason::Request);
+    if (vote.requested && message.leaverId == state_.MyPlayerId()) {
+        vote.voted = true;       // 요청자는 서버에서 중단 1표가 이미 들어가 있음
+        vote.choseStop = true;
+    }
     vote.leaverName = state_.KnownName(message.leaverId);
     if (vote.leaverName.empty()) vote.leaverName = WideToUtf8(L"플레이어 ") + std::to_string(message.leaverId);
     vote.requestedVotes = message.requestedVotes;
