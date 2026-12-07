@@ -3,6 +3,7 @@
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
 #include "../resource.h"
+#include <array>
 #include <tchar.h>
 #include <mmsystem.h>
 
@@ -12,6 +13,26 @@
 namespace {
     constexpr int kStructureDrawSize = 64;
     constexpr int kTownHallDrawSize = 58;
+    constexpr COLORREF kHealthBarColor = RGB(0, 255, 0);
+    constexpr std::array<COLORREF, 3> kPartyUnitHealthBarColors = {
+        RGB(65, 160, 255), RGB(255, 153, 25), RGB(225, 110, 255)
+    };
+
+    COLORREF UnitHealthBarColor(PlayerId ownerId, PlayerId myPlayerId,
+                                const std::vector<PlayerInitInfo>& players)
+    {
+        if (ownerId == myPlayerId) return kHealthBarColor;
+
+        std::size_t colorIndex = 0;
+        for (const PlayerInitInfo& player : players) {
+            if (player.playerId == myPlayerId) continue;
+            if (colorIndex == kPartyUnitHealthBarColors.size()) break;
+            if (player.playerId == ownerId) return kPartyUnitHealthBarColors[colorIndex];
+            ++colorIndex;
+        }
+
+        return RGB(200, 200, 200);
+    }
 
     const TCHAR* const kTips[] = {
         _T("Tip: 전략을 잘 세워 스테이지를 클리어해 보세요."),
@@ -47,14 +68,15 @@ namespace {
         DeleteObject(brush);
     }
 
-    void DrawHealthBar(HDC hdc, int x, int y, int width, int height, int hp, int maxHp)
+    void DrawHealthBar(HDC hdc, int x, int y, int width, int height, int hp, int maxHp,
+                       COLORREF fillColor = kHealthBarColor)
     {
         const int filled = (hp * width) / maxHp;
         const RECT background = { x, y - height - 2, x + width, y - 2 };
         const RECT foreground = { x, y - height - 2, x + filled, y - 2 };
 
         FillColor(hdc, background, RGB(60, 60, 60));
-        FillColor(hdc, foreground, RGB(0, 255, 0));
+        FillColor(hdc, foreground, fillColor);
         FrameRect(hdc, &background, (HBRUSH)GetStockObject(BLACK_BRUSH));
     }
 
@@ -305,7 +327,9 @@ void GameRenderer::DrawShop(HDC hdc, const ShopState& shop)
     RestoreDC(hdc, saved);
 }
 
-void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const ManaState& manaState, const ShopState& shop)
+void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const ManaState& manaState,
+                              const ShopState& shop, PlayerId myPlayerId,
+                              const std::vector<PlayerInitInfo>& players)
 {
     const int mana = manaState.mana;
     const int saved = SaveDC(hdc);
@@ -331,7 +355,8 @@ void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const Man
                     : (unit.facingRight ? images.archerRight : images.archerLeft);
                 DrawSprite(hdc, source, walk[unit.frame], unit.x, unit.y, tileHeight, tileHeight);
             }
-            DrawHealthBar(hdc, unit.x, unit.y, tileHeight, 6, unit.hp, unit.maxHp);
+            const COLORREF healthColor = UnitHealthBarColor(unit.ownerId, myPlayerId, players);
+            DrawHealthBar(hdc, unit.x, unit.y, tileHeight, 6, unit.hp, unit.maxHp, healthColor);
         }
     };
 

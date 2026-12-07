@@ -124,6 +124,7 @@ bool ClientState::ApplyUnitCreated(const UnitCreated& message)
 
     UnitView unit;
     unit.id = message.unitId;
+    unit.ownerId = message.ownerId;
     unit.type = static_cast<UnitType>(message.unitType);
     unit.x = static_cast<int>(message.x);
     unit.y = static_cast<int>(message.y);

@@ -54,6 +54,7 @@ constexpr uint8_t kInfernoType = 3;
 // 화면에 그릴 병력 하나
 struct UnitView {
     uint32_t id = 0;
+    PlayerId ownerId = 0;
     UnitType type = UnitType::Barbarian;
     int      x = 0;
     int      y = 0;

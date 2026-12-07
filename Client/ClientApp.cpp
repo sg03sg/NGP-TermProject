@@ -334,7 +334,8 @@ void ClientApp::Render()
 		break;
 
 	case ScreenState::Battle:
-		renderer_.DrawBattle(memDC, state_.Battle(), state_.Mana(), state_.Shop());
+		renderer_.DrawBattle(memDC, state_.Battle(), state_.Mana(), state_.Shop(),
+		                     state_.MyPlayerId(), state_.BattleInfo().players);
 		renderer_.DrawProgress(memDC, state_.Progress());
 		input_.PaintOverlay(memDC);                    // 병종 선택과 잠금 표시
 		chat_.Draw(memDC, state_.ChatLog());           // 채팅 아이콘과 열린 채팅창
