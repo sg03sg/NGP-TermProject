@@ -428,8 +428,8 @@ void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const Man
     }
 
     // 마나 막대, 길이는 지금까지 얻은 별에 따라 증가
-    const int earned = shop.bestStars[0] + shop.bestStars[1] + shop.bestStars[2];
-    const int manaLength = uis[2].length + (earned >= 6 ? 20 : earned >= 3 ? 10 : 0);
+    const int manaLength = uis[2].length;
+    const int maxMana = manaState.maxMana;
     DrawSprite(hdc, source, images.manaBar, uis[2].x, uis[2].y, manaLength, uis[2].height);
 
     HBRUSH blue = CreateSolidBrush(RGB(0, 0, 255));
@@ -441,7 +441,7 @@ void GameRenderer::DrawBattle(HDC hdc, const BattleSnapshot& snapshot, const Man
     DeleteObject(blue);
 
     TCHAR manaText[30];
-    wsprintf(manaText, _T("%d / %d"), mana, manaLength - 10);
+    wsprintf(manaText, _T("%d / %d"), mana, maxMana);
     TextOut(hdc, uis[2].x + 20, uis[2].y + 40, manaText, lstrlen(manaText));
 
     // 인페르노 빔
