@@ -1,5 +1,5 @@
 ﻿#include "BattleInstance.h"
-#include "../GameTypes.h"
+#include "GameTypes.h"
 #include <algorithm>
 #include <climits>
 #include <iostream>

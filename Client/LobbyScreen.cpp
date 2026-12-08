@@ -1,8 +1,8 @@
 ﻿#include "LobbyScreen.h"
 #include "LobbyUiCommon.h"
 #include "ClientMapPos.h"
-#include "../Protocol.h"
-#include "../LobbyState.cpp"
+#include "Protocol.h"
+#include "LobbyState.h"
 #include <cstdio>
 
 namespace {

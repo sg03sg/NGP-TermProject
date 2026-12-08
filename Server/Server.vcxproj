@@ -46,7 +46,7 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
-    <OutDir>$(ProjectDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <OutDir>$(ProjectDir)..\$(Platform)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>Server</TargetName>
   </PropertyGroup>
@@ -56,7 +56,7 @@
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\Shared;$(ProjectDir)..\Shared\Packet;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_CONSOLE;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -96,10 +96,10 @@
     <ClCompile Include="PartyCommandHandler.cpp" />
     <ClCompile Include="BattleInstance.cpp" />
     <ClCompile Include="MapCatalog.cpp" />
-    <ClCompile Include="..\PacketCodec.cpp" />
-    <ClCompile Include="..\PacketBuffer.cpp" />
-    <ClCompile Include="..\LobbyState.cpp" />
-    <ClCompile Include="..\Unit.cpp" />
+    <ClCompile Include="..\Shared\Packet\PacketCodec.cpp" />
+    <ClCompile Include="..\Shared\Packet\PacketBuffer.cpp" />
+    <ClCompile Include="..\Shared\Packet\LobbyState.cpp" />
+    <ClCompile Include="Unit.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BattleManager.h" />
@@ -115,13 +115,13 @@
     <ClInclude Include="PartyCommandHandler.h" />
     <ClInclude Include="BattleInstance.h" />
     <ClInclude Include="MapCatalog.h" />
-    <ClInclude Include="..\PacketCodec.h" />
-    <ClInclude Include="..\PacketBuffer.h" />
-    <ClInclude Include="..\Protocol.h" />
-    <ClInclude Include="..\Message.h" />
-    <ClInclude Include="..\LobbyState.h" />
-    <ClInclude Include="..\Unit.h" />
-    <ClInclude Include="..\GameTypes.h" />
+    <ClInclude Include="..\Shared\Packet\PacketCodec.h" />
+    <ClInclude Include="..\Shared\Packet\PacketBuffer.h" />
+    <ClInclude Include="..\Shared\Packet\Protocol.h" />
+    <ClInclude Include="..\Shared\Packet\Message.h" />
+    <ClInclude Include="..\Shared\Packet\LobbyState.h" />
+    <ClInclude Include="Unit.h" />
+    <ClInclude Include="..\Shared\GameTypes.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />

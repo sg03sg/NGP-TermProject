@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-#include "../PacketBuffer.h"
+#include "PacketBuffer.h"
 
 // 네트워크 스레드가 메인 스레드로 넘기는 사건
 // 완성된 패킷 한 개, 또는 연결이 끝났다는 알림

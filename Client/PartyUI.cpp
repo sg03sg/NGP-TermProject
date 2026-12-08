@@ -1,6 +1,6 @@
 ﻿#include "PartyUI.h"
 #include "LobbyUiCommon.h"
-#include "../resource.h"
+#include "Resources/resource.h"
 #include <cstdio>
 
 namespace {

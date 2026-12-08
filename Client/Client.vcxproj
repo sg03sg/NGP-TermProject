@@ -48,7 +48,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v145</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -70,6 +70,9 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\$(Platform)\$(Configuration)\</OutDir>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -119,7 +122,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -128,7 +131,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir)..;$(ProjectDir)..\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Shared;$(ProjectDir)..\Shared\Packet;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -140,9 +143,10 @@
     <ClCompile Include="MapUI.cpp" />
     <ClCompile Include="NetworkClient.cpp" />
     <ClCompile Include="EncodingUtil.cpp" />
-    <ClCompile Include="..\PacketCodec.cpp" />
-    <ClCompile Include="..\PacketBuffer.cpp" />
-    <ClCompile Include="..\GameFramework.cpp" />
+    <ClCompile Include="..\Shared\Packet\PacketCodec.cpp" />
+    <ClCompile Include="..\Shared\Packet\PacketBuffer.cpp" />
+    <ClCompile Include="..\Shared\Packet\LobbyState.cpp" />
+    <ClCompile Include="GameFramework.cpp" />
     <ClCompile Include="PartyUI.cpp" />
     <ClCompile Include="InputController.cpp" />
     <ClCompile Include="ChatUI.cpp" />
@@ -160,21 +164,23 @@
     <ClInclude Include="NetworkClient.h" />
     <ClInclude Include="EncodingUtil.h" />
     <ClInclude Include="LocalPlayer.h" />
-    <ClInclude Include="..\PacketCodec.h" />
-    <ClInclude Include="..\PacketBuffer.h" />
-    <ClInclude Include="..\Message.h" />
-    <ClInclude Include="..\Protocol.h" />
-    <ClInclude Include="..\GameFramework.h" />
-    <ClInclude Include="..\GameTypes.h" />
-    <ClInclude Include="..\Unit.h" />
-    <ClInclude Include="..\resource.h" />
+    <ClInclude Include="..\Shared\Packet\PacketCodec.h" />
+    <ClInclude Include="..\Shared\Packet\PacketBuffer.h" />
+    <ClInclude Include="..\Shared\Packet\Message.h" />
+    <ClInclude Include="..\Shared\Packet\Protocol.h" />
+    <ClInclude Include="..\Shared\Packet\LobbyState.h" />
+    <ClInclude Include="GameFramework.h" />
+    <ClInclude Include="..\Shared\GameTypes.h" />
+    <ClInclude Include="Resources\resource.h" />
     <ClInclude Include="PartyUI.h" />
     <ClInclude Include="InputController.h" />
     <ClInclude Include="ChatUI.h" />
     <ClInclude Include="NicknameUI.h" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="..\Resource.rc" />
+    <ResourceCompile Include="Resources\Resource.rc">
+      <AdditionalIncludeDirectories>$(ProjectDir)Resources;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

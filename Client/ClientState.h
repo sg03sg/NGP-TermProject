@@ -4,7 +4,7 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "../Unit.h"       // UnitType, using namespace std보다 먼저 windows.h 포함 필요
+#include "GameTypes.h"
 #include "Message.h"       // PartyState
 #include "LobbyState.h"    // LobbyMapInfo (LOBBY_STATE)
 

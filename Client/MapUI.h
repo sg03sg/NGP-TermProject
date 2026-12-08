@@ -5,8 +5,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "../LobbyState.h"
-#include "../PacketCodec.h"
+#include "LobbyState.h"
+#include "PacketCodec.h"
 #include "ClientState.h"
 
 class MapUI {

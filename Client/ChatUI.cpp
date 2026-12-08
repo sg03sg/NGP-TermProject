@@ -1,7 +1,7 @@
 ﻿#include "ChatUI.h"
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
-#include "../resource.h"
+#include "Resources/resource.h"
 #include "ClientMapPos.h"
 #include <algorithm>
 #include <cstdio>

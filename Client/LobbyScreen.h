@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include <windows.h>
 #include <cstdint>
-#include "../PacketCodec.h"
+#include "PacketCodec.h"
 #include "ClientState.h"
 #include "MapUI.h"
 #include "PartyUI.h"

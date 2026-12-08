@@ -2,7 +2,7 @@
 #include "ClientMapPos.h"
 #include "LobbyUiCommon.h"
 #include "PartyUI.h"
-#include "../resource.h"
+#include "Resources/resource.h"
 #include <array>
 #include <tchar.h>
 #include <mmsystem.h>

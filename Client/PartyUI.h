@@ -4,7 +4,7 @@
 #include <functional>
 #include <string>
 #include <utility>
-#include "../PacketCodec.h"
+#include "PacketCodec.h"
 #include "ClientState.h"
 #include "MapUI.h"
 

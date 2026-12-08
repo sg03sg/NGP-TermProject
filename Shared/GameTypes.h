@@ -3,6 +3,13 @@
 
 #include <windows.h>
 #include <cstdint>
+
+enum class UnitType {
+    Barbarian,
+    Archer,
+    Giant
+};
+
 // 여러 모듈에서 공통으로 사용하는 게임 자료형과 상수를 정의한다
 #define MAX_UNITS 100
 #define MAX_TOWER 10

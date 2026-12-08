@@ -1,6 +1,6 @@
 ﻿#include "InputController.h"
 #include "LobbyUiCommon.h"
-#include "../resource.h"
+#include "Resources/resource.h"
 #include "ClientMapPos.h"
 #include <cstdio>
 

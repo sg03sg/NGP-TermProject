@@ -2,8 +2,8 @@
 #include <windows.h>
 #include <string>
 #include <vector>
-#include "../Message.h"
-#include "../PacketCodec.h"
+#include "Message.h"
+#include "PacketCodec.h"
 #include "ClientState.h"
 #include "MapUI.h"
 

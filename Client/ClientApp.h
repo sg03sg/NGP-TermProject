@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "NetworkClient.h"      // winsock2는 windows.h보다 먼저 포함
-#include "../GameFramework.h"
-#include "../PacketCodec.h"
+#include "GameFramework.h"
+#include "PacketCodec.h"
 #include "ChatUI.h"
 #include "ClientState.h"
 #include "GameRenderer.h"

@@ -4,13 +4,6 @@
 #include <vector>
 #include "GameTypes.h"
 
-// 유닛. 컨테이너 안에서 이 순서대로 묶여 저장된다
-enum class UnitType {
-    Barbarian,
-    Archer,
-    Giant
-};
-
 // 유닛별 기본 수치
 struct UnitStats {
     int maxHp;

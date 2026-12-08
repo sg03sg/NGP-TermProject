@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "LobbyScreen.h"
 #include "ChatUI.h"
-#include "../Unit.h"
+#include "GameTypes.h"
 
 // 마우스 클릭이 어느 화면의 어느 요소에서 일어났는지 한 곳에서 판별하고 해당 UI의 처리 함수를 호출
 // 로비의 맵 선택, 파티 대기창의 버튼, 전투 화면의 병종 선택과 소환 요청을 처리

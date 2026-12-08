@@ -3,7 +3,7 @@
 #include "ClientApp.h"
 #include "EncodingUtil.h"
 #include "LobbyUiCommon.h"
-#include "../GameTypes.h"
+#include "GameTypes.h"
 
 #include <sstream>
 #include <conio.h>

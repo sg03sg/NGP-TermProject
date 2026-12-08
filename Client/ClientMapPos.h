@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include <windows.h>
-#include "../GameTypes.h"
+#include "GameTypes.h"
 
 // 클라이언트 화면의 고정 배치 좌표, 그리기와 클릭 판별이 함께 사용
 
