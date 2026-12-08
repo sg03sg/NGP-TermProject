@@ -26,10 +26,6 @@
 #define IDB_BITMAP23                    129
 #define IDB_BITMAP24                    130
 #define IDB_BITMAP25                    131
-#define IDB_BITMAP27                    132
-#define IDB_BITMAP28                    133
-#define IDB_BITMAP29                    134
-#define IDB_BITMAP30                    135
 #define IDB_BITMAP26                    136
 #define IDB_BITMAP31                    137
 #define IDB_BITMAP32                    139
